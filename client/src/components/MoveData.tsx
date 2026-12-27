@@ -1,6 +1,7 @@
 // Moving work between versions of the dashboard: a browser-only page exports
 // its saved changes (with card photos kept in the device) to a file; the server
-// version imports that file (see server/replay.ts).
+// version (server/replay.ts) or another browser-only page, e.g. joosons.com
+// after the old Safari link (standalone/local-api.ts), imports that file.
 
 import { useState } from 'react';
 import { Upload } from 'lucide-react';
@@ -9,7 +10,8 @@ import { useI18n } from '../lib/i18n.tsx';
 import { errorMessage } from '../lib/errors.ts';
 import { useConfirm } from '../lib/app-context.tsx';
 import { Modal } from './ui.tsx';
-import { devicePhotosFor } from '../cards/photos.ts';
+import { devicePhotosFor, saveImportedPhotos } from '../cards/photos.ts';
+import { STANDALONE } from '../lib/env.ts';
 
 /** Downloads this page's saved changes. Returns how many there were. */
 export async function exportSavedChanges(): Promise<number> {
@@ -36,7 +38,7 @@ interface ImportResult {
   errors: string[];
 }
 
-/** Server: imports a file of saved changes from an old browser-only page. */
+/** Imports a file of saved changes from another browser-only page (into the server, or into this browser). */
 export function ImportChangesModal({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const confirm = useConfirm();
@@ -47,11 +49,12 @@ export function ImportChangesModal({ onClose }: { onClose: () => void }) {
 
   const run = async () => {
     if (!file) return;
-    if (!(await confirm({ message: t('move.importConfirm'), confirmLabel: t('move.importAction'), danger: true }))) return;
+    if (!(await confirm({ message: t(STANDALONE ? 'move.importConfirmPage' : 'move.importConfirm'), confirmLabel: t('move.importAction'), danger: true }))) return;
     setBusy(true);
     setError(null);
     try {
       const body: unknown = JSON.parse(await file.text());
+      if (STANDALONE) (await import('../standalone/local-api.ts')).setDevicePhotoSaver(saveImportedPhotos);
       try {
         setResult(await api.post<ImportResult>('/admin/import-changes', body));
       } catch (e) {
@@ -96,11 +99,11 @@ export function ImportChangesModal({ onClose }: { onClose: () => void }) {
         </div>
       ) : (
         <div className="stack">
-          <p>{t('move.importHelp')}</p>
+          <p>{t(STANDALONE ? 'move.importHelpPage' : 'move.importHelp')}</p>
           <ol className="small move-steps">
             <li>{t('move.step1')}</li>
             <li>{t('move.step2')}</li>
-            <li>{t('move.step3')}</li>
+            <li>{t(STANDALONE ? 'move.step3Page' : 'move.step3')}</li>
           </ol>
           <label className="field">
             <span className="field-label">{t('move.file')}</span>

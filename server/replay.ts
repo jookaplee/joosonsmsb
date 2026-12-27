@@ -9,28 +9,9 @@ import { createRouter } from './routes.ts';
 import type { Db } from './schema.ts';
 import type { StartingData } from './dataset.ts';
 import { MAX_IMAGE_BYTES, putImage, sniffImage } from './images-store.ts';
+import { changesFileProblem, changesFileTag, DEVICE_PHOTO_REF, type ChangesFile } from '../shared/changes-file.ts';
 
-export interface ExportedChange {
-  ts: number;
-  method: string;
-  path: string;
-  today: string;
-  body: unknown;
-}
-
-/** The file "Export saved changes" downloads from a browser-only page. */
-export interface ChangesFile {
-  app: 'joosonsmsb';
-  kind: 'changes';
-  version: 1;
-  base: string;
-  anchor: string;
-  epoch: string;
-  exported_at: string;
-  changes: ExportedChange[];
-  /** Card photos kept in that device, by their "idb:" reference: base64 JPEG/PNG/WebP. */
-  images?: Record<string, { mime: string; data: string }>;
-}
+export type { ChangesFile, ExportedChange } from '../shared/changes-file.ts';
 
 export interface ImportResult {
   applied: number;
@@ -39,21 +20,10 @@ export interface ImportResult {
   errors: string[];
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
-
 function check(file: unknown): ChangesFile {
-  const f = file as Partial<ChangesFile> | null;
-  const bad = (why: string) => new HttpError(400, `Not an export of saved changes: ${why}`, undefined, 'bad_export');
-  if (!f || typeof f !== 'object' || f.app !== 'joosonsmsb' || f.kind !== 'changes' || f.version !== 1) throw bad('unknown file');
-  if (typeof f.base !== 'string' || typeof f.epoch !== 'string' || !DATE.test(String(f.anchor))) throw bad('missing base or date');
-  if (!Array.isArray(f.changes) || f.changes.length > 100_000) throw bad('no list of changes');
-  for (const c of f.changes) {
-    if (!c || typeof c !== 'object' || !METHODS.has(String(c.method)) || typeof c.path !== 'string' || !c.path.startsWith('/') || !DATE.test(String(c.today))) {
-      throw bad('a change is malformed');
-    }
-  }
-  return f as ChangesFile;
+  const problem = changesFileProblem(file);
+  if (problem) throw new HttpError(400, `Not an export of saved changes: ${problem}`, undefined, 'bad_export');
+  return file as ChangesFile;
 }
 
 /** Replaces "idb:..." photo references in a change body with the server's own. */
@@ -90,7 +60,7 @@ export function importChanges(db: Db, file: unknown, o: { start: StartingData; f
       'other_base',
     );
   }
-  const tag = `${f.epoch}:${f.changes.length ? f.changes[f.changes.length - 1].ts : 0}`;
+  const tag = changesFileTag(f);
   const done = (db.prepare(`SELECT value FROM meta WHERE key = 'changes_import'`).get() as { value: string } | undefined)?.value;
   if (done === tag && !o.force) throw new HttpError(409, 'These changes were already imported', undefined, 'already_imported');
 
@@ -98,7 +68,7 @@ export function importChanges(db: Db, file: unknown, o: { start: StartingData; f
   const now = o.now ?? new Date().toISOString();
   const refs = new Map<string, string>();
   for (const [ref, img] of Object.entries(f.images ?? {})) {
-    if (!/^idb:[A-Za-z0-9-]{8,64}$/.test(ref) || typeof img?.data !== 'string') continue;
+    if (!DEVICE_PHOTO_REF.test(ref) || typeof img?.data !== 'string') continue;
     const bytes = new Uint8Array(Buffer.from(img.data, 'base64'));
     const mime = bytes.length <= MAX_IMAGE_BYTES ? sniffImage(bytes) : null;
     if (mime) refs.set(ref, `img:${putImage(db, bytes, mime, now)}`);

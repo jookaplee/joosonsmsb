@@ -184,6 +184,8 @@ export function App() {
     }
   };
   const canExport = STANDALONE && !IN_CLAUDE_VIEWER;
+  // A browser-only page imports another page's export into this browser (e.g. old Safari link -> joosons.com).
+  const canImport = !STANDALONE || canExport;
   const signedIn = !STANDALONE && !!session.data?.auth;
   const signOut = () => {
     const form = document.createElement('form');
@@ -287,8 +289,8 @@ export function App() {
               {t('move.export')}
             </button>
           )}
-          {!STANDALONE && (
-            <button className="btn sm ghost" onClick={() => setImporting(true)} title={t('move.importHint')}>
+          {canImport && (
+            <button className="btn sm ghost" onClick={() => setImporting(true)} title={t(STANDALONE ? 'move.importHintPage' : 'move.importHint')}>
               <Upload aria-hidden />
               {t('move.import')}
             </button>
@@ -406,7 +408,7 @@ export function App() {
                     {t('move.export')}
                   </button>
                 )}
-                {!STANDALONE && (
+                {canImport && (
                   <button className="list-row" onClick={() => setImporting(true)}>
                     <NavTile icon={Upload} color="var(--tile-green)" />
                     {t('move.import')}

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { STANDALONE } from '../lib/env.ts';
+import { DEVICE_PHOTO_REF } from '../../../shared/changes-file.ts';
 
 /** Long edge sent to Claude (larger photos are scaled down by the API anyway). */
 const FULL_EDGE = 1568;
@@ -169,6 +170,28 @@ export async function photoForReading(ref: string): Promise<{ media_type: 'image
   if (!blob) return null;
   const type = blob.type === 'image/png' || blob.type === 'image/webp' ? blob.type : 'image/jpeg';
   return { media_type: type, data: await blobToBase64(blob) };
+}
+
+const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/**
+ * Keeps photos moved from another browser-only page in this device, under their
+ * original references ("idb:<id>"), so the imported cards find them. Returns how many were kept.
+ */
+export async function saveImportedPhotos(images: Record<string, { mime: string; data: string }>): Promise<number> {
+  let kept = 0;
+  for (const [ref, img] of Object.entries(images)) {
+    if (!DEVICE_PHOTO_REF.test(ref) || typeof img?.data !== 'string') continue;
+    try {
+      const bytes = Uint8Array.from(atob(img.data), (ch) => ch.charCodeAt(0));
+      const blob = new Blob([bytes], { type: PHOTO_TYPES.has(img.mime) ? img.mime : 'image/jpeg' });
+      await idbRun('readwrite', (s) => s.put(blob, ref.slice(4)));
+      kept++;
+    } catch {
+      /* left out: its card shows that the photo is missing */
+    }
+  }
+  return kept;
 }
 
 /** Device photos referenced by saved changes, for moving them to a server. */

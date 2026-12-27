@@ -14,6 +14,7 @@ import { loadStartingData, DEMO_BASE_ID } from '../dataset.ts';
 import { importChanges, type ChangesFile } from '../replay.ts';
 import { createLocalApi, crmBase, DEMO_BASE } from '../../client/src/standalone/local-api.ts';
 import type { ChangeRecord, Meta, Store } from '../../client/src/standalone/persistence.ts';
+import { memoryStore as journalStore } from '../../client/src/standalone/persistence.ts';
 import { sealDataset } from '../../shared/dataset-crypto.ts';
 import type { CardRow, LeadRow, Paged } from '../../shared/types.ts';
 
@@ -122,6 +123,70 @@ describe('moving saved changes to the server', () => {
     const other = { ...file, base: 'crm-other' };
     assert.equal(throwsCode(() => importChanges(db, other, { start })), 'other_base');
     assert.equal(throwsCode(() => importChanges(db, { app: 'x' }, { start })), 'bad_export');
+  });
+});
+
+describe('moving saved changes to another browser-only page', () => {
+  const view = (rows: LeadRow[]) => rows.map((l) => [l.id, l.name, l.status, l.phone, l.created_at, l.business_id]);
+  const code = (r: { body: unknown }) => (r.body as { code?: string }).code;
+  const LIST = '/leads?pageSize=50&sort=name&dir=asc';
+
+  it('reproduces the old page here (old Safari link -> joosons.com), kept across reloads', async () => {
+    const text = JSON.stringify(dataset);
+    const { file, call } = await pageWithWork(text);
+    const SQL = await initSqlJs();
+    const store = journalStore();
+    const kept: string[] = [];
+    const savePhotos = async (images: Record<string, { mime: string; data: string }>) => {
+      kept.push(...Object.keys(images));
+      return Object.keys(images).length;
+    };
+    const open = () => createLocalApi({ SQL, store, base: crmBase(text), today: () => '2026-12-20', savePhotos });
+    const here = await open();
+    // Work done here before the move is replaced by the old page's.
+    assert.equal((await here.request('PATCH', '/leads/2', { status: 'sql' })).status, 200);
+
+    const res = await here.request('POST', '/admin/import-changes', JSON.parse(JSON.stringify(file)));
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { applied: file.changes.length, failed: 0, images: 1, errors: [] });
+    assert.deepEqual(kept, ['idb:0123456789abcdef']);
+    const old = await call<Paged<LeadRow>>('GET', LIST);
+    assert.deepEqual(view(((await here.request('GET', LIST)).body as Paged<LeadRow>).rows), view(old.rows), 'same leads, ids and dates as on the old page');
+    const cards = (await here.request('GET', '/cards')).body as Paged<CardRow>;
+    assert.equal(cards.rows[0].front, 'idb:0123456789abcdef', 'the photo keeps its reference in this device');
+
+    // Reload: this browser now keeps the imported journal, on the old page's dates.
+    const again = await open();
+    assert.deepEqual(view(((await again.request('GET', LIST)).body as Paged<LeadRow>).rows), view(old.rows));
+    assert.equal(store.meta?.anchor, file.anchor);
+    assert.ok(store.changes.every((c) => c.epoch === store.meta?.epoch), 'the earlier changes were removed');
+    // New work goes on top of the imported changes.
+    assert.equal((await again.request('PATCH', '/leads/2', { status: 'sql' })).status, 200);
+    assert.equal(store.changes.length, file.changes.length + 1);
+
+    assert.equal(code(await again.request('POST', '/admin/import-changes', file)), 'already_imported');
+    assert.equal((await again.request('POST', '/admin/import-changes?force=1', file)).status, 200);
+    assert.equal(code(await again.request('POST', '/admin/import-changes', { ...file, base: 'crm-other' })), 'other_base');
+    assert.equal(code(await again.request('POST', '/admin/import-changes', { app: 'x' })), 'bad_export');
+  });
+
+  it('leaves the page as it was when the import cannot be saved', async () => {
+    const text = JSON.stringify(dataset);
+    const { file } = await pageWithWork(text);
+    const SQL = await initSqlJs();
+    const store = journalStore();
+    const here = await createLocalApi({ SQL, store, base: crmBase(text), today: () => '2026-12-20' });
+    assert.equal((await here.request('PATCH', '/leads/2', { status: 'sql' })).status, 200);
+    store.failNextWrite = true;
+    const res = await here.request('POST', '/admin/import-changes', file);
+    assert.deepEqual([res.status, code(res)], [503, 'persist_failed']);
+    assert.equal(((await here.request('GET', '/leads/2')).body as LeadRow).status, 'sql');
+    const reloaded = await createLocalApi({ SQL, store, base: crmBase(text), today: () => '2026-12-21' });
+    assert.equal(((await reloaded.request('GET', '/leads/2')).body as LeadRow).status, 'sql');
+    assert.equal(store.changes.length, 1);
+    // A page that cannot save in this browser (private mode) cannot import either.
+    const memory = await createLocalApi({ SQL, store: null, base: crmBase(text) });
+    assert.deepEqual(await memory.request('POST', '/admin/import-changes', file).then((r) => [r.status, code(r)]), [403, 'read_only']);
   });
 });
 

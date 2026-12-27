@@ -348,6 +348,29 @@ saiz fon 16px pada medan input di skrin kecil (elak zum automatik iOS), `100dvh`
 bar alat iOS, kad kanban boleh diseret tanpa elemen `<button>`, dan dialog pengesahan dalam
 halaman (bukan `window.confirm`).
 
+### joosons.com/joosonssalesmarketing — sudah dibuka (versi pelayar)
+
+**https://joosons.com/joosonssalesmarketing** kini menyajikan versi pelayar yang sama dengan pautan
+Safari (senarai prospek berkata laluan, imbas kad nama, WhatsApp, pesanan). joosons.com ialah laman
+statik `jookaplee/joosons-web` yang dideploy oleh Coolify setiap kali repositori itu di-push, jadi
+binaan ini disalin ke folder `joosonssalesmarketing/` di sana:
+
+```bash
+# selepas aliran kerja Pages siap (branch gh-pages), dalam salinan joosons-web:
+for f in index.html manifest.webmanifest icons/apple-touch-icon.png icons/icon-192.png \
+         icons/icon-512.png icons/maskable-512.png; do
+  git -C ../joosonsmsb show "origin/gh-pages:$f" > "joosonssalesmarketing/$f"
+done
+git add joosonssalesmarketing && git commit -m "Kemas kini papan pemuka" && git push   # Coolify deploy sendiri
+```
+
+Data disimpan dalam pelayar setiap peranti (seperti pautan Safari, tetapi berasingan daripadanya:
+pelayar menyimpan data mengikut alamat). Untuk membawa kerja dari pautan Safari, lihat
+[Pindah data dari pautan Safari](#pindah-data-dari-pautan-safari-github-pages). Untuk satu pangkalan
+data yang dikongsi seluruh pasukan, pasang versi pelayan di bawah (di Coolify: aplikasi baharu
+daripada repositori ini, build pack *Dockerfile*, volum di `/data`, domain
+`https://joosons.com/joosonssalesmarketing`).
+
 ### Pasang di joosons.com/joosonssalesmarketing (server/VPS sendiri)
 
 Versi pelayan menyimpan semua data (termasuk gambar kad) dalam satu pangkalan data di server anda,
@@ -426,18 +449,23 @@ dalam volum `joosons-data`; salin keluar dari server secara berkala.
 
 ### Pindah data dari pautan Safari (GitHub Pages)
 
-Perubahan yang dibuat pada pautan Safari disimpan dalam pelayar setiap peranti, bukan di pelayan.
-Untuk membawanya ke joosons.com:
+Perubahan yang dibuat pada pautan Safari disimpan dalam pelayar setiap peranti, bukan di pelayan,
+dan pelayar menyimpannya mengikut alamat. Untuk membawanya ke joosons.com:
 
 1. Pada peranti yang paling banyak digunakan, buka pautan Safari lama → **Eksport perubahan** (bar sisi,
    atau *Lagi* pada telefon). Fail `joosons-perubahan-….json` dimuat turun (termasuk gambar kad yang
    diimbas pada peranti itu).
 2. Di https://joosons.com/joosonssalesmarketing → **Import perubahan** → pilih fail itu.
 
-Pelayan memuatkan semula senarai prospek yang sama (seperti pada tarikh halaman lama) dan memainkan
-semula setiap perubahan mengikut urutan, jadi rekod, nombor ID dan tarikh sama seperti di pautan lama.
-Ini **menggantikan** data pelayan, jadi lakukan sekali sebelum pasukan mula menggunakan pelayan.
-Di server juga boleh: `docker compose exec app npm run import-changes -- /data/fail.json`.
+Senarai prospek yang sama dimuatkan semula (seperti pada tarikh halaman lama) dan setiap perubahan
+dimainkan semula mengikut urutan, jadi rekod, nombor ID dan tarikh sama seperti di pautan lama.
+Ini **menggantikan** data di tempat tujuan, jadi lakukan sekali sebelum mula bekerja di sana:
+
+- **Versi pelayar** (joosons.com sekarang): data halaman itu dalam pelayar peranti tersebut diganti
+  dan gambar kad disimpan dalam peranti itu. Simpanan baharu ditulis dahulu; jika gagal (cth. storan
+  penuh), halaman kekal seperti sebelumnya.
+- **Versi pelayan:** data pelayan diganti untuk seluruh pasukan. Di server juga boleh:
+  `docker compose exec app npm run import-changes -- /data/fail.json`.
 
 ### Konfigurasi (pemboleh ubah persekitaran)
 
@@ -516,6 +544,7 @@ shared/wa-agent.ts      ejen WhatsApp (Claude + alat katalog/pesanan/serah kepad
 shared/cards.ts         medan kad nama, pembersihan, skema & prompt bacaan, vCard
 shared/card-reader.ts   baca gambar kad dengan Claude (penglihatan + output berstruktur)
 shared/agent-runner.ts  satu kitaran ejen (Anthropic SDK, carian web) - pelayar & pelayan
+shared/changes-file.ts  fail "Eksport perubahan" & semakannya (import ke pelayan atau ke pelayar lain)
 client/   React 19 + Vite + Recharts
   lib/          i18n (BM/EN), format Ringgit, penapis URL, klien API
   standalone/   penyesuai sql.js + API dalam pelayar (versi kendiri)

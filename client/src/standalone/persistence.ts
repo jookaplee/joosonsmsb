@@ -29,6 +29,8 @@ export interface Meta {
   anchor: string;
   /** Which starting data the journal applies to. */
   base: string;
+  /** The export file this journal was imported from, if any (see changesFileTag). */
+  imported?: string;
 }
 
 export interface Store {
@@ -41,6 +43,8 @@ export interface Store {
   /** Changes of one epoch with ts > afterTs, oldest first. */
   listChanges(epoch: string, afterTs?: number): Promise<ChangeRecord[]>;
   appendChange(change: ChangeRecord): Promise<void>;
+  /** Several changes at once (an import); stores without it get appendChange in a loop. */
+  appendChanges?(changes: ChangeRecord[]): Promise<void>;
   /** Best-effort clean-up of changes from earlier epochs. */
   pruneOtherEpochs(epoch: string): Promise<void>;
 }
@@ -144,7 +148,7 @@ export async function connectArtifactStore(): Promise<Store | null> {
       const snap = await withTimeout(store.doc(META).get(), 10_000, 'read meta');
       const d = snap.exists ? snap.data() : undefined;
       if (!d || typeof d.epoch !== 'string' || typeof d.anchor !== 'string') return null;
-      return { epoch: d.epoch, anchor: d.anchor, base: typeof d.base === 'string' ? d.base : '' };
+      return { epoch: d.epoch, anchor: d.anchor, base: typeof d.base === 'string' ? d.base : '', ...(typeof d.imported === 'string' ? { imported: d.imported } : {}) };
     },
     async writeMeta(meta) {
       await store.doc(META).set({ ...meta });
@@ -242,6 +246,9 @@ export function browserStore(storage?: KeyValueStorage): Store | null {
       all.push(change);
       ls.setItem(LS_CHANGES, JSON.stringify(all)); // throws when the quota is full
     },
+    async appendChanges(changes) {
+      ls.setItem(LS_CHANGES, JSON.stringify([...readChanges(), ...changes])); // throws when the quota is full
+    },
     async pruneOtherEpochs(epoch) {
       ls.setItem(LS_CHANGES, JSON.stringify(readChanges().filter((c) => c.epoch === epoch)));
     },
@@ -275,6 +282,13 @@ export function memoryStore(canWrite = true): Store & { changes: ChangeRecord[];
         throw Object.assign(new Error('refused'), { code: 'invalid_argument' });
       }
       s.changes.push(JSON.parse(JSON.stringify(change)));
+    },
+    async appendChanges(changes: ChangeRecord[]) {
+      if (s.failNextWrite) {
+        s.failNextWrite = false;
+        throw Object.assign(new Error('refused'), { code: 'invalid_argument' });
+      }
+      s.changes.push(...changes.map((c) => JSON.parse(JSON.stringify(c)) as ChangeRecord));
     },
     async pruneOtherEpochs(epoch: string) {
       s.changes = s.changes.filter((c) => c.epoch === epoch);
