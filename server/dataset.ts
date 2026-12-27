@@ -22,12 +22,18 @@ export interface StartingData {
   load(db: Db, today: string): unknown;
 }
 
+/** Remembers which starting data the database holds (read by `npm run setup-check`). */
+function remember<T>(db: Db, kind: StartingData['kind'], summary: T): T {
+  db.prepare(`INSERT INTO meta (key, value) VALUES ('start_kind', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(kind);
+  return summary;
+}
+
 function crm(text: string, from: string, extraIds: string[] = []): StartingData {
   const dataset = parseCrmInput(text);
   // The pages fingerprint the dataset as JSON.stringify(parseCrmInput(file)) (see seal-cli and build-artifact).
   const normalized = JSON.stringify(dataset);
   const ids = [...new Set([normalized, text, ...extraIds].map((t) => `crm-${datasetFingerprint(t)}`))];
-  return { kind: 'crm', from, ids, load: (db, today) => importCrm(db, dataset, { today }) };
+  return { kind: 'crm', from, ids, load: (db, today) => remember(db, 'crm', importCrm(db, dataset, { today })) };
 }
 
 export async function loadStartingData(o: { datasetPath: string; sealedPath: string; password?: string; log?: (m: string) => void }): Promise<StartingData> {
@@ -48,5 +54,5 @@ export async function loadStartingData(o: { datasetPath: string; sealedPath: str
       return crm(text, o.sealedPath);
     }
   }
-  return { kind: 'demo', from: 'demo data', ids: [DEMO_BASE_ID], load: (db, today) => seed(db, { today }) };
+  return { kind: 'demo', from: 'demo data', ids: [DEMO_BASE_ID], load: (db, today) => remember(db, 'demo', seed(db, { today })) };
 }

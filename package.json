@@ -20,7 +20,8 @@
     "import": "node --disable-warning=ExperimentalWarning server/import-cli.ts",
     "seal": "node --disable-warning=ExperimentalWarning server/seal-cli.ts",
     "import-changes": "node --disable-warning=ExperimentalWarning server/import-changes-cli.ts",
-    "backup": "node --disable-warning=ExperimentalWarning server/backup-cli.ts"
+    "backup": "node --disable-warning=ExperimentalWarning server/backup-cli.ts",
+    "setup-check": "node --disable-warning=ExperimentalWarning server/setup-check-cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",

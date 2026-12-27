@@ -351,11 +351,40 @@ halaman (bukan `window.confirm`).
 ### Pasang di joosons.com/joosonssalesmarketing (server/VPS sendiri)
 
 Versi pelayan menyimpan semua data (termasuk gambar kad) dalam satu pangkalan data di server anda,
-jadi kad yang diimbas di telefon terus kelihatan di komputer dan pada telefon staf lain. Fail sedia
-ada: `Dockerfile`, `docker-compose.yml`, `.env.example` dan `deploy/` (nginx, Apache, systemd).
+jadi kad yang diimbas di telefon terus kelihatan di komputer dan pada telefon staf lain.
 
-Prasyarat: server Linux (cth. Ubuntu) yang sudah menyajikan joosons.com dengan HTTPS (nginx atau
-Apache), dan Docker (`curl -fsSL https://get.docker.com | sh`).
+**Satu arahan.** Log masuk ke server yang menyajikan joosons.com — SSH dari PowerShell (Windows) atau
+Terminal (Mac): `ssh root@ALAMAT-IP-SERVER`, atau terminal web dalam panel hosting — kemudian tampal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jookaplee/joosonsmsb/HEAD/deploy/install.sh | bash
+```
+
+(Tiada `curl`? Guna `wget -qO- https://raw.githubusercontent.com/jookaplee/joosonsmsb/HEAD/deploy/install.sh | bash`.)
+
+Kali pertama, skrip bertanya kata laluan log masuk pasukan, kata laluan senarai prospek (sama seperti
+pautan Safari; kosong = data demo) dan kunci API Anthropic (pilihan). Kemudian ia:
+
+1. memasang Docker jika belum ada, dan meletakkan kod di `/opt/joosons-sales`;
+2. menyimpan tetapan dalam `/opt/joosons-sales/.env` (hanya boleh dibaca oleh root);
+3. membina dan memulakan papan pemuka pada `127.0.0.1` sahaja (tidak terdedah terus ke internet);
+4. menambah laluan `/joosonssalesmarketing/` pada nginx joosons.com, sama ada nginx dipasang terus
+   pada server (termasuk aaPanel dan HestiaCP) atau berjalan dalam bekas Docker. Setiap fail disalin
+   dahulu ke `/opt/joosons-sales/backups/`, perubahan diuji dengan `nginx -t` dan dipulihkan sendiri
+   jika ujian gagal atau halaman utama terjejas. Bahagian lain laman joosons.com tidak disentuh;
+5. menyemak bahawa https://joosons.com/joosonssalesmarketing benar-benar membuka halaman log masuk.
+
+Jika langkah web server tidak dapat dibuat sendiri (cth. Plesk, cPanel, Apache atau proksi lain),
+skrip memaparkan blok yang perlu ditambah dan laporan pendek (`/opt/joosons-sales/install-report.txt`)
+untuk dihantar bagi mendapatkan bantuan.
+
+**Kemas kini:** tampal arahan yang sama sekali lagi; data dan tetapan dikekalkan. Pilihan:
+`… | bash -s -- --skip-web` (jangan sentuh web server) atau `… | bash -s -- --reset-data` (sandarkan,
+padam dan muat semula senarai prospek).
+
+**Cara manual** (tanpa skrip). Fail: `Dockerfile`, `docker-compose.yml`, `.env.example` dan `deploy/`
+(nginx, Apache, systemd). Prasyarat: server Linux yang sudah menyajikan joosons.com dengan HTTPS (nginx
+atau Apache), dan Docker (`curl -fsSL https://get.docker.com | sh`).
 
 ```bash
 # 1. Kod
@@ -389,10 +418,11 @@ Dalam `.env`:
 Tanpa Docker: Node.js 22.18+, `npm ci && npm run build`, kemudian jalankan `server/index.ts` dengan
 `NODE_ENV=production` dan tetapan yang sama (contoh perkhidmatan: `deploy/joosons-sales.service`).
 
-**Kemas kini:** `cd /opt/joosons-sales && sudo git pull && sudo docker compose up -d --build`.
+Kemas kini cara manual: `cd /opt/joosons-sales && sudo git pull && sudo docker compose up -d --build`.
+
 **Sandaran** (salinan lengkap semasa pelayan berjalan, termasuk gambar kad):
-`sudo docker compose exec app npm run backup` → `/data/backups/joosons-….db` dalam volum
-`joosons-data`; salin keluar dari server secara berkala.
+`cd /opt/joosons-sales && sudo docker compose exec app npm run backup` → `/data/backups/joosons-….db`
+dalam volum `joosons-data`; salin keluar dari server secara berkala.
 
 ### Pindah data dari pautan Safari (GitHub Pages)
 

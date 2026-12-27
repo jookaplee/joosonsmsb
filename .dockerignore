@@ -7,3 +7,8 @@ dist-standalone
 # Data stays on the /data volume; only the password-protected prospect list ships with the image.
 data/*
 !data/crm-dataset.sealed.json
+# Written on the server by deploy/install.sh (backups can hold the database).
+backups
+install-report.txt
+.installed
+docker-compose.override.yml
