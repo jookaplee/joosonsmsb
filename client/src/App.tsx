@@ -41,6 +41,8 @@ import type { CardSummary, OrderSummary, WaSummary } from '../../shared/types.ts
 import { Loading, Modal } from './components/ui.tsx';
 import { useApi } from './lib/useApi.ts';
 import { currentAccount, forgetKey, sealedDataset } from './standalone/unlock.ts';
+import { BrandMark } from './components/BrandMark.tsx';
+import { formatPhone } from '../../shared/agent.ts';
 import { agentEngine, useAgent } from './agent/engine.ts';
 import { useAgentTyping } from './whatsapp/agent.ts';
 import { ScanSheet } from './cards/ScanSheet.tsx';
@@ -245,18 +247,7 @@ export function App() {
     <div className="shell">
       <aside className="sidebar" aria-label={t('nav.aria')}>
         <div className="brand">
-          <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden>
-            <defs>
-              <linearGradient id="brand-grad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#3a95ff" />
-                <stop offset="1" stopColor="#0062e0" />
-              </linearGradient>
-            </defs>
-            <rect width="32" height="32" rx="8" fill="url(#brand-grad)" />
-            <rect x="7" y="17" width="4" height="8" rx="2" fill="#fff" />
-            <rect x="14" y="12" width="4" height="13" rx="2" fill="#fff" />
-            <rect x="21" y="7" width="4" height="18" rx="2" fill="#fff" />
-          </svg>
+          <BrandMark />
           <div>
             <div className="brand-name">{meta.appName}</div>
             <div className="brand-sub">{t('app.subtitle')}</div>
@@ -395,7 +386,7 @@ export function App() {
                   <NavTile icon={UserRound} color="var(--tile-blue)" />
                   <div className="account-text">
                     <strong>{account.name}</strong>
-                    <span>{[account.email, account.phone].filter(Boolean).join(' · ')}</span>
+                    <span>{[account.name !== account.email ? account.email : null, account.phone ? formatPhone(account.phone) : null].filter(Boolean).join(' · ')}</span>
                     <span>{roleText}</span>
                   </div>
                 </div>

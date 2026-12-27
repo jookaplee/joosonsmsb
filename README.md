@@ -337,9 +337,9 @@ ruang dan sempang tidak diambil kira). Pilihan "Ingat pada peranti ini" menyimpa
 ditandakan `noindex` supaya tidak diindeks enjin carian. Untuk menukar kata laluan atau senarai,
 jalankan `npm run seal` semula dan komit fail baharu. Untuk kembali kepada data demo, padam fail itu.
 
-**Log masuk dengan akaun (emel + kata laluan).** Senarai juga boleh dikunci supaya setiap orang log
-masuk dengan emel dan kata laluan sendiri, bukan satu kata laluan bersama. Senaraikan akaun dalam fail
-JSON **di luar repositori** (padam selepas digunakan):
+**Log masuk dengan akaun (emel atau no. telefon + kata laluan).** Senarai juga boleh dikunci supaya
+setiap orang log masuk dengan emel atau nombor telefon dan kata laluan sendiri, bukan satu kata laluan
+bersama. Senaraikan akaun dalam fail JSON **di luar repositori** (padam selepas digunakan):
 
 ```json
 [
@@ -357,9 +357,12 @@ DATASET_ACCOUNTS=~/akaun.json DATASET_PASSWORD='<kata laluan semasa>' npm run se
 ```
 
 Data disulitkan sekali dengan kunci rawak; bagi setiap akaun, kunci itu dibalut dengan kunci daripada
-kata laluan akaun tersebut (PBKDF2-SHA256 600,000 lelaran), seperti slot kunci cakera bersulit. Fail
-awam hanya mengandungi cincangan emel, kunci yang dibalut dan butiran akaun yang disulitkan — tiada
-emel, nombor telefon atau kata laluan. Kata laluan akaun peka huruf besar/kecil (≥12 aksara). Peranan:
+kata laluan akaun tersebut (PBKDF2-SHA256 600,000 lelaran), seperti slot kunci cakera bersulit. Slot
+ke-n milik akaun ke-n dalam senarai akaun yang disulitkan, jadi fail awam hanya mengandungi kunci yang
+dibalut dan butiran akaun yang disulitkan — tiada emel, nombor telefon atau kata laluan, walaupun dalam
+bentuk cincangan. Semasa log masuk, kata laluan dicuba pada setiap slot, kemudian emel atau nombor
+telefon disemak dengan akaun slot itu (nombor boleh ditaip `0123456789`, `012-345 6789` atau
+`+60 12-345 6789`). Kata laluan akaun peka huruf besar/kecil (≥12 aksara). Peranan:
 `owner` (Pemilik), `superuser` (Super user), `admin` (Admin), `staff` (Staf); `locked: true` = akaun
 tetap. Akaun tidak boleh ditambah, dipadam atau ditukar dari aplikasi — hanya dengan `npm run seal`
 semula. Selepas log masuk, nama dan peranan akaun dipaparkan di bar sisi dan dalam "Lagi", dan "Log
@@ -576,7 +579,7 @@ shared/cards.ts         medan kad nama, pembersihan, skema & prompt bacaan, vCar
 shared/card-reader.ts   baca gambar kad dengan Claude (penglihatan + output berstruktur)
 shared/agent-runner.ts  satu kitaran ejen (Anthropic SDK, carian web) - pelayar & pelayan
 shared/changes-file.ts  fail "Eksport perubahan" & semakannya (import ke pelayan atau ke pelayar lain)
-shared/dataset-crypto.ts  penyulitan senarai prospek: satu kata laluan (v1) atau slot kunci per akaun (v2, log masuk emel + kata laluan)
+shared/dataset-crypto.ts  penyulitan senarai prospek: satu kata laluan (v1) atau slot kunci per akaun (v2, log masuk emel/no. telefon + kata laluan)
 client/   React 19 + Vite + Recharts
   lib/          i18n (BM/EN), format Ringgit, penapis URL, klien API
   standalone/   penyesuai sql.js + API dalam pelayar (versi kendiri)

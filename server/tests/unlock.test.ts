@@ -58,6 +58,11 @@ describe('signing in on the page', () => {
     assert.equal(unlock.currentAccount()?.locked, true);
     assert.ok(local.dump().includes('"v":2') && !local.dump().includes(OWNER.password), 'the key is kept, never the password');
 
+    // The phone number works as the sign-in name too.
+    assert.equal(await unlock.unlockWithAccount(sealed, '+60 12-000 0001', OWNER.password, true), true);
+    assert.equal(unlock.currentAccount()?.email, 'pemilik@contoh.test');
+    assert.equal(await unlock.unlockWithAccount(sealed, '012-000 0001', ADMIN.password, true), false, "the owner's phone with the admin's password");
+
     // Next visit: the remembered key opens it without signing in.
     assert.equal(await unlock.unlockWithSavedKey(sealed), true);
     assert.equal(unlock.currentAccount()?.email, 'pemilik@contoh.test');

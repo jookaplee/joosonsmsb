@@ -2,7 +2,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  accountId,
   exportKey,
   generatePassword,
   importKey,
@@ -10,6 +9,7 @@ import {
   isSealedDataset,
   isSealedDatasetV2,
   keyForPassword,
+  normalizeLogin,
   normalizePassword,
   openDataset,
   openDatasetV2,
@@ -91,18 +91,34 @@ describe('dataset sealed for accounts (sign-in per account)', () => {
     assert.equal(again.people.length, 2);
   });
 
-  it('refuses wrong passwords, other accounts\' passwords and unknown emails', async () => {
+  it('signs in with the phone number too, in any common format', async () => {
     const sealed = await seal();
-    assert.equal(await openWithAccount(sealed, OWNER.email, 'ujian-pemilik-1234'), null, 'passwords are case-sensitive');
-    assert.equal(await openWithAccount(sealed, OWNER.email, ADMIN.password), null);
-    assert.equal(await openWithAccount(sealed, 'orang@lain.test', OWNER.password), null);
+    for (const phone of ['0120000001', '012-000 0001', '+60 12-000 0001', '60120000001']) {
+      assert.equal((await openWithAccount(sealed, phone, OWNER.password))?.account.email, 'pemilik@contoh.test', phone);
+    }
+    assert.equal((await openWithAccount(sealed, '012 000 0002', ADMIN.password))?.account.email, 'admin@contoh.test');
+    assert.equal(normalizeLogin(' +60 12-345 6789 '), '0123456789');
+    assert.equal(normalizeLogin(' Nama@Syarikat.COM '), 'nama@syarikat.com');
   });
 
-  it('the public file shows no email, phone, name, password or data', async () => {
-    const json = JSON.stringify(await seal());
+  it('refuses wrong passwords, other accounts\' passwords and unknown emails or phones', async () => {
+    const sealed = await seal();
+    assert.equal(await openWithAccount(sealed, OWNER.email, 'ujian-pemilik-1234'), null, 'passwords are case-sensitive');
+    assert.equal(await openWithAccount(sealed, OWNER.email, ADMIN.password), null, "another account's password");
+    assert.equal(await openWithAccount(sealed, '0120000001', ADMIN.password), null, "another account's phone");
+    assert.equal(await openWithAccount(sealed, 'orang@lain.test', OWNER.password), null);
+    assert.equal(await openWithAccount(sealed, '0199999999', OWNER.password), null);
+    assert.equal(await openWithAccount(sealed, '0001', OWNER.password), null, 'too short to be a phone number');
+    assert.equal(await openWithAccount(sealed, '', OWNER.password), null);
+  });
+
+  it('the public file shows no email, phone, name, password or data, not even hashed', async () => {
+    const sealed = await seal();
+    const json = JSON.stringify(sealed);
     for (const secret of ['contoh.test', 'Pemilik', 'Admin Ujian', '0120000001', 'Ujian-Pemilik-1234', 'Ujian Admin', 'Contoh Grill', '012-3456789']) {
       assert.ok(!json.toLowerCase().includes(secret.toLowerCase()), `${secret} must not appear`);
     }
+    assert.deepEqual(Object.keys(sealed.slots[0]).sort(), ['iter', 'iv', 'key', 'salt']);
   });
 
   it('opens with any account password alone (server DATASET_PASSWORD), and v1 still works', async () => {
@@ -115,7 +131,7 @@ describe('dataset sealed for accounts (sign-in per account)', () => {
   });
 
   it('refuses short passwords, repeated or malformed emails, and no accounts', async () => {
-    const one = (o: { email?: string; password?: string }) => sealDatasetForAccounts(TEXT, [{ ...OWNER, roles: [...OWNER.roles], ...o }], ITER);
+    const one = (o: { email?: string; password?: string; phone?: string }) => sealDatasetForAccounts(TEXT, [{ ...OWNER, roles: [...OWNER.roles], ...o }], ITER);
     await assert.rejects(() => one({ password: 'pendek-123' }), /password_too_short/);
     await assert.rejects(() => one({ email: 'bukan-emel' }), /bad_email/);
     await assert.rejects(() => sealDatasetForAccounts(TEXT, [], ITER), /no_accounts/);
@@ -123,6 +139,10 @@ describe('dataset sealed for accounts (sign-in per account)', () => {
       () => sealDatasetForAccounts(TEXT, [{ ...OWNER, roles: [...OWNER.roles] }, { ...ADMIN, roles: [...ADMIN.roles], email: 'PEMILIK@contoh.test' }], ITER),
       /duplicate_email/,
     );
-    assert.equal(await accountId('A@B.test'), await accountId(' a@b.test '));
+    await assert.rejects(
+      () => sealDatasetForAccounts(TEXT, [{ ...OWNER, roles: [...OWNER.roles] }, { ...ADMIN, roles: [...ADMIN.roles], phone: '+60 12-000 0001' }], ITER),
+      /duplicate_phone/,
+    );
+    await assert.rejects(() => one({ phone: '123' }), /bad_phone/);
   });
 });
