@@ -336,6 +336,8 @@ ruang dan sempang tidak diambil kira). Pilihan "Ingat pada peranti ini" menyimpa
 (bukan kata laluan) dalam pelayar; "Kunci peranti ini" di bar sisi melupakannya. Halaman juga
 ditandakan `noindex` supaya tidak diindeks enjin carian. Untuk menukar kata laluan atau senarai,
 jalankan `npm run seal` semula dan komit fail baharu. Untuk kembali kepada data demo, padam fail itu.
+Senarai dalam repositori ini kini dikunci untuk akaun (bahagian seterusnya), sama dengan senarai di
+joosons.com/joosonssalesmarketing.
 
 **Log masuk dengan akaun (emel atau no. telefon + kata laluan).** Senarai juga boleh dikunci supaya
 setiap orang log masuk dengan emel atau nombor telefon dan kata laluan sendiri, bukan satu kata laluan
@@ -465,9 +467,10 @@ Dalam `.env`:
 
 - `DASHBOARD_PASSWORD` — **wajib**: pelayan enggan bermula dalam produksi tanpanya. Halaman log masuk
   menetapkan kuki sesi (60 hari) dan menghadkan cubaan kata laluan; skrip boleh guna HTTP Basic.
-- `DATASET_PASSWORD` — kata laluan yang sama dengan pautan Safari: pelayan membuka senarai prospek
-  berkata laluan (`data/crm-dataset.sealed.json`) semasa mula kali pertama. Tanpanya, data demo. Bagi
-  senarai yang dikunci untuk akaun, kata laluan mana-mana akaun membukanya.
+- `DATASET_PASSWORD` — kata laluan yang membuka pautan Safari: pelayan membuka senarai prospek
+  berkunci (`data/crm-dataset.sealed.json`) semasa mula kali pertama. Tanpanya, data demo. Bagi
+  senarai yang dikunci untuk akaun (seperti senarai dalam repositori ini), kata laluan mana-mana akaun
+  membukanya.
 - `ANTHROPIC_API_KEY` — pembacaan kad nama dan ejen AI di pelayan (dicaj ke akaun Anthropic anda).
 - `BASE_PATH` — lalai `/joosonssalesmarketing/`; tukar jika mahu laluan lain (atau `/` untuk subdomain).
 

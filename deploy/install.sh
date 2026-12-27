@@ -257,9 +257,9 @@ settings() {
     if [ -z "$(env_get DATASET_PASSWORD)" ]; then
       if [ -z "${DATASET_PASSWORD+x}" ]; then
         echo
-        say "Senarai prospek anda dikunci dengan kata laluan yang sama seperti pautan Safari."
+        say "Senarai prospek anda dikunci. Masukkan kata laluan akaun anda (sama seperti log masuk pautan Safari)."
       fi
-      ask DATASET_PASSWORD "Kata laluan senarai prospek (kosong = guna data demo)" '' secret
+      ask DATASET_PASSWORD "Kata laluan akaun atau senarai prospek (kosong = guna data demo)" '' secret
       env_set DATASET_PASSWORD "$DATASET_PASSWORD"
     fi
     if [ -z "$(env_get ANTHROPIC_API_KEY)" ]; then
