@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Contact, IdCard, MessageCircle, Phone, ScanLine, Smartphone } from 'lucide-react';
 import type { CardRow, CardSummary, Paged } from '../../../shared/types.ts';
 import { primaryPhone } from '../../../shared/cards.ts';
@@ -14,6 +14,8 @@ import { openScan, readerWhere, useCardsVersion, useReading } from '../cards/rea
 import { downloadVCards, telUrl, whatsappUrl } from '../cards/share.ts';
 import { useInstall } from '../lib/install.ts';
 import { api } from '../lib/api.ts';
+import { PhoneQr } from '../cards/PhoneQr.tsx';
+import { sealedDataset } from '../standalone/unlock.ts';
 
 type Filter = 'all' | 'open' | 'saved' | 'failed';
 const PAGE_SIZE = 30;
@@ -73,12 +75,13 @@ export default function CardsPage() {
         }
       />
       <div className="stack">
+        <PhoneQr deviceOnly={STANDALONE} signIn={!STANDALONE || sealedDataset() !== null} />
         {install.canShow && (
           <div className="notice install-note" role="note">
             <Smartphone aria-hidden />
             <div>
               <strong>{t('pwa.title')}</strong>
-              <div className="small">{install.ios ? t('pwa.ios') : install.prompt ? t('pwa.android') : t('pwa.other')}</div>
+              <div className="small">{install.ios ? t('pwa.ios') : !install.phone ? t('pwa.desktop') : install.prompt ? t('pwa.android') : t('pwa.other')}</div>
             </div>
             {install.prompt && (
               <button className="btn sm primary" onClick={() => void install.prompt?.()}>
@@ -93,6 +96,12 @@ export default function CardsPage() {
         <p className="muted small reader-note">
           {where === 'server' ? t('card.readerServer') : where === 'browser' ? t('card.readerBrowser') : IN_CLAUDE_VIEWER ? t('card.readerViewer') : t('card.readerNone')}
           {STANDALONE && ` ${t('card.deviceOnly')}`}
+          {!where && !IN_CLAUDE_VIEWER && (
+            <>
+              {' '}
+              <Link to="/agent">{t('card.setKey')}</Link>
+            </>
+          )}
         </p>
         <section className="card">
           <div className="table-toolbar">

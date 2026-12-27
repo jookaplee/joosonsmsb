@@ -266,7 +266,7 @@ settings() {
       if [ -z "${ANTHROPIC_API_KEY+x}" ]; then
         echo
         say "Kunci API Anthropic membolehkan server membaca kad nama dan menjalankan ejen AI"
-        say "(dapatkan di console.anthropic.com; boleh juga ditambah kemudian)."
+        say "(dapatkan di platform.claude.com → Settings → API keys; boleh juga ditambah kemudian)."
       fi
       ask_api_key
       env_set ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"

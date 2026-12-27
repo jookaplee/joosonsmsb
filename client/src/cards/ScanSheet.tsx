@@ -12,6 +12,7 @@ import { Modal } from '../components/ui.tsx';
 import { cardsChanged, closeScan, readCardNow, readerWhere, useScan } from './reader.ts';
 import { preparePhoto, storePhoto, type PreparedPhoto } from './photos.ts';
 import { CardReview } from './CardReview.tsx';
+import { PhoneQr } from './PhoneQr.tsx';
 import type { CardRow, CardSummary } from '../../../shared/types.ts';
 
 const SOURCE_KEY = 'joosons.cardSource';
@@ -141,6 +142,7 @@ function Capture({ onCard, onBatch }: { onCard: (id: number) => void; onBatch: (
 
   return (
     <div className="scan">
+      {!front && <PhoneQr compact />}
       <div className="scan-tiles">
         <PhotoTile primary label={t('card.front')} hint={t('card.frontHint')} photo={front} onPick={(f) => void prepare(f, setFront)} onClear={() => setFront(null)} />
         {front && <PhotoTile label={t('card.back')} hint={t('card.backHint')} photo={back} onPick={(f) => void prepare(f, setBack)} onClear={() => setBack(null)} />}

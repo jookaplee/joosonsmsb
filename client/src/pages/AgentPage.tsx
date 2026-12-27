@@ -171,7 +171,7 @@ function KeySetup() {
           </button>
         </div>
         <p className="muted small">{t('agent.setup.privacy')}</p>
-        <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">
+        <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">
           {t('agent.setup.getKey')}
         </a>
       </form>

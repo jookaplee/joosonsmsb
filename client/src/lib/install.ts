@@ -42,6 +42,7 @@ export function useInstall() {
   return {
     canShow: !IN_CLAUDE_VIEWER && !standalone && !hidden && (phone || !!ev),
     ios,
+    phone,
     prompt: ev
       ? async () => {
           await ev.prompt();

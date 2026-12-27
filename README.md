@@ -68,9 +68,20 @@ kad) dan Ejen AI seperti lead lain. Halaman *Kad nama* menyenaraikan kad yang pe
 disimpan dan yang gagal, dan boleh mengeksport semua kenalan sebagai satu fail `.vcf` (untuk telefon,
 Gmail/Outlook atau alat e-mel pemasaran).
 
+**Kod QR untuk telefon:** pada komputer, halaman *Kad nama* (dan skrin *Imbas kad*) memaparkan kod QR.
+Halakan kamera telefon padanya dan ketik pautan: papan pemuka dibuka di telefon terus pada pengimbas
+kad (`…/?scan=1`; log masuk sekali pada telefon dahulu). Kod QR hanya mengandungi alamat halaman — tiada
+kata laluan atau kunci. Pada halaman tanpa pelayan, kad yang diimbas di telefon disimpan dalam telefon itu.
+
 AI dijalankan di pelayan apabila `ANTHROPIC_API_KEY` ditetapkan; jika tidak, dalam pelayar dengan
 kunci API di halaman *Ejen AI*. Tanpa kunci, gambar tetap disimpan dan butiran boleh diisi sendiri.
 Kos: setiap kad satu panggilan API Anthropic (gambar + jawapan pendek).
+
+**Mendapatkan kunci API:** log masuk ke Claude Console di [platform.claude.com](https://platform.claude.com/settings/keys)
+(dahulu console.anthropic.com) → *Settings → API keys → Create key*, dan tambah kredit di *Billing*.
+Pada halaman tanpa pelayan, tampal kunci di **Ejen AI** pada setiap peranti yang mengimbas (termasuk
+telefon) — kunci disimpan dalam pelayar itu sahaja. Pada pelayan, letakkan `ANTHROPIC_API_KEY=…` dalam
+`.env` dan mulakan semula. Jangan kongsi kunci dalam sembang atau e-mel.
 
 ### Aplikasi telefon
 

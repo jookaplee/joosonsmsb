@@ -4673,3 +4673,61 @@ table.data .wa-preview {
     padding: 5px 10px;
   }
 }
+
+/* Phone QR code (computers only): opens the card scanner on a phone */
+.phone-qr {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.phone-qr .qr-code {
+  flex: none;
+  border-radius: 12px;
+  box-shadow: 0 0 0 0.5px var(--separator);
+}
+.phone-qr-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.phone-qr-text h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+}
+.phone-qr-text h2 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.phone-qr-text ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+}
+.phone-qr-text p {
+  margin: 0;
+}
+.phone-qr.compact {
+  gap: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--fill);
+}
+.phone-qr.compact .qr-code {
+  border-radius: 8px;
+}
+.phone-qr.compact p {
+  margin: 4px 0 0;
+}
+@media (max-width: 560px) {
+  .phone-qr {
+    display: none;
+  }
+}
