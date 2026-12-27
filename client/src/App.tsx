@@ -1,8 +1,13 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   ChevronRight,
+  Download,
+  IdCard,
+  LogOut,
+  ScanLine,
+  Upload,
   Cloud,
   CloudOff,
   Columns3,
@@ -29,14 +34,17 @@ import {
 import { useI18n } from './lib/i18n.tsx';
 import { errorMessage } from './lib/errors.ts';
 import { useConfirm, useMeta, useTheme, useToast } from './lib/app-context.tsx';
-import { OWN_THEME, STANDALONE } from './lib/env.ts';
+import { IN_CLAUDE_VIEWER, OWN_THEME, STANDALONE } from './lib/env.ts';
 import { api } from './lib/api.ts';
-import type { OrderSummary, WaSummary } from '../../shared/types.ts';
+import type { CardSummary, OrderSummary, WaSummary } from '../../shared/types.ts';
 import { Loading, Modal } from './components/ui.tsx';
 import { useApi } from './lib/useApi.ts';
 import { forgetKey, sealedDataset } from './standalone/unlock.ts';
 import { agentEngine, useAgent } from './agent/engine.ts';
 import { useAgentTyping } from './whatsapp/agent.ts';
+import { ScanSheet } from './cards/ScanSheet.tsx';
+import { openScan, useCardsVersion } from './cards/reader.ts';
+import { ImportChangesModal, exportSavedChanges } from './components/MoveData.tsx';
 
 // Pages carrying a password-protected prospect list can be locked again.
 const PROTECTED = STANDALONE && sealedDataset() !== null;
@@ -55,6 +63,7 @@ const TeamPage = lazy(() => import('./pages/TeamPage.tsx'));
 const AgentPage = lazy(() => import('./pages/AgentPage.tsx'));
 const WhatsAppPage = lazy(() => import('./pages/WhatsAppPage.tsx'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage.tsx'));
+const CardsPage = lazy(() => import('./pages/CardsPage.tsx'));
 
 type Icon = ComponentType<{ 'aria-hidden'?: boolean }>;
 
@@ -94,6 +103,19 @@ export function App() {
   const [resetKey, setResetKey] = useState(0);
 
   useEffect(() => setMoreOpen(false), [location.pathname]);
+  // "?scan=1" (the installed app's "Scan card" shortcut) opens the camera screen.
+  const navigate = useNavigate();
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('scan') === '1';
+    const fromRouter = new URLSearchParams(location.search).get('scan') === '1';
+    if (!fromUrl && !fromRouter) return;
+    openScan();
+    if (fromRouter) {
+      const n = new URLSearchParams(location.search);
+      n.delete('scan');
+      navigate({ pathname: location.pathname, search: n.toString() }, { replace: true });
+    } else window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [location.search, location.pathname, navigate]);
   // The AI agent's autopilot runs while the dashboard is open, whatever the page.
   const agent = useAgent();
   useEffect(() => agentEngine.boot(), []);
@@ -109,11 +131,17 @@ export function App() {
     const id = setInterval(() => setBadgeTick((n) => n + 1), 30_000);
     return () => clearInterval(id);
   }, []);
-  const badgeKey = `${resetKey}.${location.pathname}.${location.search}.${waTyping.size}.${badgeTick}`;
+  const cardsVersion = useCardsVersion();
+  const badgeKey = `${resetKey}.${location.pathname}.${location.search}.${waTyping.size}.${badgeTick}.${cardsVersion}`;
   const wa = useApi<WaSummary>('/wa/summary', { k: badgeKey });
   const ord = useApi<OrderSummary>('/orders/summary', { k: badgeKey });
+  const cardSum = useApi<CardSummary>('/cards/summary', { k: badgeKey });
   const waUnread = (wa.data?.unread ?? 0) + (wa.data?.needsHuman ?? 0);
   const ordersPending = ord.data?.counts.pending ?? 0;
+  const cardsOpen = cardSum.data ? cardSum.data.counts.read + cardSum.data.counts.failed + cardSum.data.counts.new : 0;
+  // Server: who is signed in (shows "Sign out"); data can be moved in from an old page.
+  const session = useApi<{ auth: boolean; user: string | null }>(STANDALONE ? null : '/session');
+  const [importing, setImporting] = useState(false);
   useEffect(() => {
     document.title = `${meta.appName} · ${t('app.subtitle')}`;
   }, [meta.appName, t]);
@@ -127,6 +155,7 @@ export function App() {
     { to: '/pipeline', label: t('nav.pipeline'), icon: Columns3, tile: 'var(--tile-indigo)' },
     { to: '/deals', label: t('nav.deals'), icon: Handshake, tile: 'var(--tile-teal)' },
     { to: '/leads', label: t('nav.leads'), icon: UserPlus, tile: 'var(--tile-pink)' },
+    { to: '/cards', label: t('nav.cards'), icon: IdCard, tile: 'var(--tile-teal)', count: cardsOpen },
     { to: '/whatsapp', label: t('nav.whatsapp'), icon: MessageCircle, tile: 'var(--tile-green)', count: waUnread },
     { to: '/orders', label: t('nav.orders'), icon: ShoppingBag, tile: 'var(--tile-orange)', count: ordersPending },
     { to: '/campaigns', label: t('nav.campaigns'), icon: Target, tile: 'var(--tile-purple)' },
@@ -138,10 +167,31 @@ export function App() {
     { label: t('nav.dashboards'), items: dashboards },
     { label: t('nav.manage'), items: manage },
   ];
-  // Phone tab bar: four destinations + "More" (iOS caps a tab bar at five).
-  const tabItems = [...dashboards, manage[0]];
-  const moreItems = manage.slice(1);
+  // Phone tab bar: Overview, Leads, Scan (centre), WhatsApp, More (iOS caps a tab bar at five).
+  const all = [...dashboards, ...manage];
+  const byPath = (to: string) => all.find((it) => it.to === to)!;
+  const tabLeft = [byPath('/'), byPath('/leads')];
+  const tabRight = [byPath('/whatsapp')];
+  const moreItems = all.filter((it) => !['/', '/leads', '/whatsapp'].includes(it.to));
   const inMore = moreItems.some((it) => location.pathname.startsWith(it.to));
+
+  const exportChanges = async () => {
+    try {
+      const n = await exportSavedChanges();
+      toast(t('move.exported', { n }));
+    } catch (e) {
+      toast(errorMessage(e, t), 'bad');
+    }
+  };
+  const canExport = STANDALONE && !IN_CLAUDE_VIEWER;
+  const signedIn = !STANDALONE && !!session.data?.auth;
+  const signOut = () => {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = new URL('logout', document.baseURI).toString();
+    document.body.appendChild(form);
+    form.submit();
+  };
 
   const resetData = async () => {
     if (!(await confirm({ message: t('confirm.reset'), confirmLabel: t('action.resetData'), danger: true }))) return;
@@ -231,6 +281,25 @@ export function App() {
               {lang === 'ms' ? 'EN' : 'BM'}
             </button>
           </div>
+          {canExport && (
+            <button className="btn sm ghost" onClick={() => void exportChanges()} title={t('move.exportHint')}>
+              <Download aria-hidden />
+              {t('move.export')}
+            </button>
+          )}
+          {!STANDALONE && (
+            <button className="btn sm ghost" onClick={() => setImporting(true)} title={t('move.importHint')}>
+              <Upload aria-hidden />
+              {t('move.import')}
+            </button>
+          )}
+          {signedIn && (
+            <button className="btn sm ghost" onClick={signOut}>
+              <LogOut aria-hidden />
+              {t('auth.signOut')}
+              {session.data?.user ? ` (${session.data.user})` : ''}
+            </button>
+          )}
           <button className="btn sm ghost" onClick={resetData}>
             <RefreshCcw aria-hidden />
             {t('action.resetData')}
@@ -261,6 +330,7 @@ export function App() {
             <Route path="/agent" element={<AgentPage />} />
             <Route path="/whatsapp" element={<WhatsAppPage />} />
             <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/cards" element={<CardsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
@@ -268,17 +338,29 @@ export function App() {
 
       {/* iOS tab bar (phones) */}
       <nav className="tabbar" aria-label={t('nav.aria')}>
-        {tabItems.map((it) => (
-          <NavLink
-            key={it.to}
-            to={{ pathname: it.to, search: keepFilters(location.pathname, location.search, it.to) }}
-            end={it.to === '/'}
-            className="tab-item"
-          >
-            <it.icon aria-hidden />
-            {it.label}
-          </NavLink>
-        ))}
+        {[...tabLeft, null, ...tabRight].map((it) =>
+          it ? (
+            <NavLink
+              key={it.to}
+              to={{ pathname: it.to, search: keepFilters(location.pathname, location.search, it.to) }}
+              end={it.to === '/'}
+              className="tab-item"
+            >
+              <span className="tab-icon">
+                <it.icon aria-hidden />
+                {!!it.count && <span className="tab-badge">{it.count > 99 ? '99+' : it.count}</span>}
+              </span>
+              {it.label}
+            </NavLink>
+          ) : (
+            <button key="scan" className="tab-item tab-scan" onClick={openScan} aria-label={t('card.scanTitle')}>
+              <span className="tab-scan-btn">
+                <ScanLine aria-hidden />
+              </span>
+              {t('card.scanShort')}
+            </button>
+          ),
+        )}
         <button className={`tab-item ${inMore ? 'active' : ''}`} onClick={() => setMoreOpen(true)} aria-haspopup="dialog">
           <LayoutGrid aria-hidden />
           {t('nav.more')}
@@ -318,6 +400,25 @@ export function App() {
                     {t('lock.lockDevice')}
                   </button>
                 )}
+                {canExport && (
+                  <button className="list-row" onClick={() => void exportChanges()}>
+                    <NavTile icon={Download} color="var(--tile-green)" />
+                    {t('move.export')}
+                  </button>
+                )}
+                {!STANDALONE && (
+                  <button className="list-row" onClick={() => setImporting(true)}>
+                    <NavTile icon={Upload} color="var(--tile-green)" />
+                    {t('move.import')}
+                  </button>
+                )}
+                {signedIn && (
+                  <button className="list-row" onClick={signOut}>
+                    <NavTile icon={LogOut} color="var(--tile-gray)" />
+                    {t('auth.signOut')}
+                    {session.data?.user && <span className="value">{session.data.user}</span>}
+                  </button>
+                )}
                 <button className="list-row" onClick={resetData} style={{ color: 'var(--critical-text)' }}>
                   <NavTile icon={RefreshCcw} color="var(--tile-pink)" />
                   {t('action.resetData')}
@@ -328,6 +429,8 @@ export function App() {
           </div>
         </Modal>
       )}
+      <ScanSheet />
+      {importing && <ImportChangesModal onClose={() => setImporting(false)} />}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 node_modules
 dist
 dist-standalone
-data
 .git
 *.log
+.env
+# Data stays on the /data volume; only the password-protected prospect list ships with the image.
+data/*
+!data/crm-dataset.sealed.json

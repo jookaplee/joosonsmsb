@@ -1,42 +1,54 @@
 import { resolve } from 'node:path';
+import Anthropic from '@anthropic-ai/sdk';
 import { config } from './config.ts';
 import { isEmpty, openDb } from './db.ts';
-import { existsSync, readFileSync } from 'node:fs';
-import { seed } from './seed.ts';
-import { importCrm, parseCrmInput } from './import-crm.ts';
 import { todayLocal } from '../shared/dates.ts';
-import { createApp } from './app.ts';
+import { createApp, normalizeBase, type CardReader } from './app.ts';
 import { createServerAgent } from './agent-runner.ts';
 import { createWaLive } from './wa-live.ts';
+import { loadStartingData } from './dataset.ts';
+import { importChanges } from './replay.ts';
+import { readCard } from '../shared/card-reader.ts';
+
+// A public server with customer data must not be open to everyone.
+if (process.env.NODE_ENV === 'production' && !config.auth && process.env.ALLOW_NO_LOGIN !== 'true') {
+  console.error('Set DASHBOARD_PASSWORD (and DASHBOARD_USER) before running in production: the dashboard holds customer data.');
+  process.exit(1);
+}
 
 const today = () => config.today ?? todayLocal();
 const db = openDb(config.dbPath);
 
-/** Starting data: the imported prospect list when present, else demo data. */
-const resetBase = () => {
-  if (existsSync(config.datasetPath)) {
-    return importCrm(db, parseCrmInput(readFileSync(config.datasetPath, 'utf8')), { today: today() });
-  }
-  return seed(db, { today: today() });
-};
+/** Starting data: the imported prospect list (plain, or password-protected with DATASET_PASSWORD), else demo data. */
+let start;
+try {
+  start = await loadStartingData({ datasetPath: config.datasetPath, sealedPath: config.sealedPath, password: config.datasetPassword });
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+const resetBase = () => start.load(db, today());
 
 if (isEmpty(db)) {
   const summary = resetBase();
-  console.log(`Database was empty - loaded starting data:`, summary);
+  console.log(`Database was empty - loaded starting data from ${start.from}:`, summary);
 }
 
 const agentRunner = config.agent ? createServerAgent({ db, today }) : undefined;
 const waLive = createWaLive({ db, today, config: { ...config.whatsapp, agent: config.agent } });
 if (waLive.live) console.log('WhatsApp Business API connected: webhook at /webhooks/whatsapp');
-// A public server with customer data and WhatsApp sending must not be open to everyone.
-if (waLive.live && process.env.NODE_ENV === 'production' && !config.auth) {
-  console.error('Set DASHBOARD_PASSWORD before running with WhatsApp connected in production.');
-  process.exit(1);
-}
+
+// Business cards are read here when the server has an Anthropic key (else in each browser).
+const cardClient = config.cardReader ? new Anthropic() : null;
+const cardReader: CardReader | undefined = cardClient ? { read: (input) => readCard({ client: cardClient, ...input }) } : undefined;
 
 const app = createApp({
   db,
   today,
+  basePath: config.basePath,
+  cardReader,
+  cardFlags: { server: !!cardReader },
+  changeImport: (file, o) => importChanges(db, file, { start, force: o.force }),
   appName: config.appName,
   allowReset: config.allowReset,
   resetBase,
@@ -48,7 +60,7 @@ const app = createApp({
 });
 
 const server = app.listen(config.port, () => {
-  console.log(`API listening on http://localhost:${config.port}`);
+  console.log(`Dashboard on http://localhost:${config.port}${normalizeBase(config.basePath)}${config.auth ? ' (sign-in required)' : ''}`);
   agentRunner?.startAutopilot();
 });
 

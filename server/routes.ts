@@ -9,6 +9,7 @@ import * as agent from './agent-store.ts';
 import * as wa from './whatsapp-store.ts';
 import * as orders from './orders-store.ts';
 import * as cats from './categories-store.ts';
+import * as cards from './cards-store.ts';
 import { seed } from './seed.ts';
 import type { MetaResponse } from '../shared/types.ts';
 
@@ -24,6 +25,13 @@ export interface RouterOptions {
   agentRunner?: { start: (accountId?: number) => { started: boolean; running: boolean } };
   /** WhatsApp Business Platform connected / WhatsApp agent run by the server. */
   waFlags?: { live: boolean; agentServer: boolean };
+  /** Business cards are read by the server (its own Anthropic key). */
+  cardFlags?: { server: boolean };
+}
+
+/** Who is calling (the signed-in user on a server). */
+export interface CallContext {
+  user?: string;
 }
 
 export interface ApiResult {
@@ -31,7 +39,7 @@ export interface ApiResult {
   body?: unknown;
 }
 
-type Handler = (ctx: { params: Record<string, string>; query: Query; body: unknown }) => ApiResult | unknown;
+type Handler = (ctx: { params: Record<string, string>; query: Query; body: unknown; user?: string }) => ApiResult | unknown;
 
 interface Route {
   method: string;
@@ -118,6 +126,20 @@ export function createRouter(opts: RouterOptions) {
   on('POST', '/lead-categories', ({ body }) => created(cats.createCategory(db, body)));
   on('PATCH', '/lead-categories/:id', ({ params, body }) => cats.updateCategory(db, id(params), body));
   on('DELETE', '/lead-categories/:id', ({ params, query }) => cats.deleteCategory(db, id(params), query));
+
+  // Business cards
+  const nowIso = () => new Date().toISOString();
+  on('GET', '/cards/summary', () => cards.cardSummary(db, !!opts.cardFlags?.server));
+  on('GET', '/cards/categories', () => cards.categoryHints(db));
+  on('GET', '/cards', ({ query }) => cards.listCards(db, query));
+  on('GET', '/cards/:id', ({ params }) => cards.cardDetail(db, id(params)));
+  on('POST', '/cards', ({ body, user }) => created(cards.createCard(db, body, nowIso(), user)));
+  on('PATCH', '/cards/:id', ({ params, body }) => cards.updateCard(db, id(params), body, nowIso()));
+  on('POST', '/cards/:id/save', ({ params, body }) => cards.saveCard(db, id(params), body, today(), nowIso()));
+  on('DELETE', '/cards/:id', ({ params }) => {
+    cards.deleteCard(db, id(params));
+    return noContent;
+  });
 
   // Campaigns
   on('GET', '/campaigns', ({ query }) => crud.listCampaigns(db, query));
@@ -213,7 +235,7 @@ export function createRouter(opts: RouterOptions) {
   });
 
   /** Dispatches one API call. `path` is relative to /api (e.g. "/deals/3"). Never throws. */
-  function handle(method: string, path: string, query: Query, body: unknown): ApiResult {
+  function handle(method: string, path: string, query: Query, body: unknown, ctx: CallContext = {}): ApiResult {
     try {
       let methodMismatch = false;
       for (const r of routes) {
@@ -224,7 +246,7 @@ export function createRouter(opts: RouterOptions) {
           continue;
         }
         const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
-        const out = r.handler({ params, query, body });
+        const out = r.handler({ params, query, body, user: ctx.user });
         if (out && typeof out === 'object' && 'status' in out && typeof (out as ApiResult).status === 'number' && Object.keys(out).every((k) => k === 'status' || k === 'body')) {
           return out as ApiResult;
         }

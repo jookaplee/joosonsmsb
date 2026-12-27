@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Calendar, Loader2, Mail, MessageCircle, Pencil, Phone, Plus, Presentation, Sparkles, Users } from 'lucide-react';
 import type { ActivityType } from '../../../shared/constants.ts';
@@ -7,7 +7,9 @@ import { useApi } from '../lib/useApi.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { useMeta } from '../lib/app-context.tsx';
 import { CategoryTag } from '../components/categories.tsx';
-import { Card, ErrorState, LeadStatusBadge, Loading, PageHeader, StageBadge } from '../components/ui.tsx';
+import { CardPhoto } from '../cards/CardPhoto.tsx';
+import { CardReview } from '../cards/CardReview.tsx';
+import { Card, ErrorState, LeadStatusBadge, Loading, Modal, PageHeader, StageBadge } from '../components/ui.tsx';
 import { StatTile } from '../components/charts.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { AccountFormModal, DealFormModal } from '../components/forms.tsx';
@@ -57,6 +59,8 @@ export default function AccountDetailPage() {
   const { id } = useParams();
   const { t, fmt } = useI18n();
   const { catName } = useMeta();
+  const [cardId, setCardId] = useState<number | null>(null);
+  const closeCard = useCallback(() => setCardId(null), []);
   const navigate = useNavigate();
   const agent = useAgent();
   const { data, error, loading, reload } = useApi<AccountDetail>(`/accounts/${id}`, { v: agent.version });
@@ -238,6 +242,22 @@ export default function AccountDetailPage() {
             </dl>
           </Card>
         </div>
+        {data.cards.length > 0 && (
+          <Card title={t('card.onAccount')}>
+            <div className="account-cards">
+              {data.cards.map((c) => (
+                <button key={c.id} type="button" className="account-card" onClick={() => setCardId(c.id)}>
+                  <CardPhoto photo={c.thumb ?? c.front} alt={`${t('nav.cards')}: ${c.fields?.name ?? ''}`} className="thumb" />
+                  <span className="small">
+                    <strong>{c.fields?.name ?? c.fields?.company ?? '—'}</strong>
+                    <br />
+                    <span className="muted">{[fmt.date(c.created_at.slice(0, 10)), c.source].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
         <div className="grid cols-2">
           <Card title={t('account.leads')} flush>
             <DataTable columns={leadCols} rows={data.leads} rowKey={(l) => l.id} />
@@ -292,6 +312,11 @@ export default function AccountDetailPage() {
             reload();
           }}
         />
+      )}
+      {cardId !== null && (
+        <Modal title={t('card.reviewTitle')} onClose={closeCard} width={620}>
+          <CardReview id={cardId} onClose={closeCard} />
+        </Modal>
       )}
     </div>
   );

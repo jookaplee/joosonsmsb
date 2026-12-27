@@ -9,7 +9,7 @@
 // pages you publish publicly.
 // DATASET_SEALED=<file> embeds a password-protected prospect list instead (see
 // `npm run seal`): the page asks for the password and decrypts it in the browser.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dir = 'dist-standalone';
@@ -71,8 +71,13 @@ const site = `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="${description}">
 <meta name="apple-mobile-web-app-title" content="JOOSONS">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a66d9">
 ${robots}<title>JOOSONS · Jualan &amp; Pemasaran</title>
 <link rel="icon" type="image/svg+xml" href="${favicon}">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>${styles}</style>
 </head>
 <body>
@@ -84,6 +89,9 @@ ${datasetTag}<script type="module">${script}</script>
 mkdirSync(join(dir, 'site'), { recursive: true });
 writeFileSync(join(dir, 'site', 'index.html'), site);
 writeFileSync(join(dir, 'site', '.nojekyll'), '');
+// Installable as an app on phones: the manifest and icons sit next to the page.
+cpSync(join(dir, 'manifest.webmanifest'), join(dir, 'site', 'manifest.webmanifest'));
+cpSync(join(dir, 'icons'), join(dir, 'site', 'icons'), { recursive: true });
 
 const mb = (s) => (s.length / 1024 / 1024).toFixed(2);
 console.log(`Wrote ${join(dir, 'joosonsmsb-dashboard.html')} (${mb(artifact)} MB) and ${join(dir, 'site', 'index.html')} (${mb(site)} MB)`);

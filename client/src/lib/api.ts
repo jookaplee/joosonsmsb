@@ -32,18 +32,36 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     if (res.status >= 400) throw new ApiError(res.status, data.error ?? 'Error', data.details?.fields ?? {}, data.code);
     return res.body as T;
   }
-  const res = await fetch(`/api${path}`, {
+  // Relative to <base href>, so the dashboard works under any path (e.g. /joosonssalesmarketing/).
+  const res = await fetch(`api${path}`, {
     method,
     signal,
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+  return answer<T>(res);
+}
+
+/** The sign-in page of this server, coming back to the current page afterwards. */
+export function signInUrl(): string {
+  return new URL(`login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`, document.baseURI).toString();
+}
+
+async function answer<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, data.error ?? res.statusText, data.details?.fields ?? {});
+    // The session ended (or never started): to the sign-in page.
+    if (res.status === 401 && data.code === 'auth_required') window.location.assign(signInUrl());
+    throw new ApiError(res.status, data.error ?? res.statusText, data.details?.fields ?? {}, data.code);
   }
   return data as T;
+}
+
+/** Sends a file (a photo) as the request body. Server only. */
+async function upload<T>(path: string, blob: Blob): Promise<T> {
+  const res = await fetch(`api${path}`, { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+  return answer<T>(res);
 }
 
 export const api = {
@@ -51,4 +69,5 @@ export const api = {
   post: <T>(path: string, body: unknown) => request<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: (path: string) => request<void>('DELETE', path),
+  upload,
 };

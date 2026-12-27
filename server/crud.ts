@@ -21,6 +21,7 @@ import {
 } from '../shared/constants.ts';
 import type { Account, AccountDetail, AccountRow, Campaign, Deal, DealRow, Lead, LeadFacets, LeadRow, Paged, RepRow } from '../shared/types.ts';
 import { checkCategory, leadBusiness } from './categories-store.ts';
+import { cardsForAccount } from './cards-store.ts';
 
 type Params = (string | number | null)[];
 
@@ -610,7 +611,7 @@ export function getAccount(db: Db, id: number): AccountDetail {
        WHERE act.account_id = ? ORDER BY act.date DESC, act.id DESC LIMIT 50`,
     )
     .all(id) as unknown as AccountDetail['activities'];
-  return { account, deals, leads, activities };
+  return { account, deals, leads, activities, cards: cardsForAccount(db, id) };
 }
 
 export function createAccount(db: Db, body: unknown, today: string): AccountRow {

@@ -7,6 +7,10 @@ serta mengurus data urus niaga, lead, kempen dan akaun — semuanya dalam satu a
 Antara muka tersedia dalam **Bahasa Malaysia** dan **English** (butang di bar sisi), menyokong
 **mod cerah/gelap**, dan nilai dipaparkan dalam **Ringgit Malaysia** (`RM1.2J`, `RM450K`).
 
+Versi pelayan dipasang di **https://joosons.com/joosonssalesmarketing** (satu pangkalan data untuk
+seluruh pasukan, dengan log masuk) dan boleh dipasang sebagai **aplikasi telefon** untuk mengimbas
+kad nama dari mana-mana — lihat *Pasang di joosons.com/joosonssalesmarketing* di bawah.
+
 ## Ciri-ciri
 
 ### Papan pemuka (analitik)
@@ -30,6 +34,7 @@ warna yang telah disahkan selamat untuk buta warna (mod cerah & gelap).
 | **Pipeline** | Papan kanban — seret kad untuk memindahkan peringkat (urus niaga kalah memerlukan sebab) |
 | **Urus niaga** | Jadual dengan tab terbuka/menang/kalah, carian, penapis, isihan, penomboran halaman, tambah/sunting/padam, eksport CSV |
 | **Lead** | Pilih **perniagaan** dalam kumpulan, tapis mengikut **kategori** (cip dengan bilangan lead), kelayakan (Lead baharu → Dihubungi → Berkelayakan), **tambah ke pipeline** (akaun dicipta secara automatik), tandakan tidak layak, telefon & pautan WhatsApp, eksport CSV |
+| **Kad nama** | Imbas kad nama dengan kamera telefon (atau banyak gambar dari galeri); AI membaca butirannya, anda semak dan simpan sebagai lead + akaun; WhatsApp, telefon, e-mel atau *Simpan ke Kenalan* terus selepas itu (lihat di bawah) |
 | **Kategori lead** | Perniagaan dalam rangkaian JOOSONS dan kategori pelanggan setiap perniagaan: tambah, sunting, warna, arkib, pindah, padam (lihat di bawah) |
 | **Kempen** | Bajet, perbelanjaan sebenar, lead, MQL/SQL, pipeline, hasil dan ROI setiap kempen |
 | **Akaun** | Pangkalan akaun (saiz Tier A/B/C, kategori, kawasan, PIC, telefon/WhatsApp, anggaran jualan, penilaian, keutamaan), butiran akaun dengan profil, laman web & media sosial, urus niaga, lead dan sejarah aktiviti |
@@ -37,6 +42,45 @@ warna yang telah disahkan selamat untuk buta warna (mod cerah & gelap).
 | **WhatsApp** | Semua nombor telefon lead (mudah alih / talian tetap / tidak sah / dikongsi), templat mesej, penghantar mesej, mod kempen satu demi satu, tanda "dibalas" dan log mesej (lihat di bawah) |
 | **Pesanan** | Pesanan pelanggan (daripada ejen WhatsApp atau dimasukkan sendiri) mengikut status, butiran, sahkan/sediakan/hantar/batal, dan **katalog produk** dengan harga (lihat di bawah) |
 | **Ejen AI** | Ejen yang sentiasa menyemak data lead (telefon, PIC, alamat, e-mel, laman web, media sosial, masih beroperasi atau tidak) dan mencari lead baharu; setiap cadangan bersumber menunggu keputusan anda (lihat di bawah) |
+
+### Kad nama — imbas dengan telefon, jadi pangkalan data pelanggan
+
+Butang **Imbas** di tengah bar bawah telefon (atau *Kad nama → Imbas kad*):
+
+1. **Ambil gambar** bahagian depan kad (dan belakang jika ada maklumat), atau **pilih dari galeri** —
+   boleh banyak kad sekali gus selepas sesuatu acara. Gambar dikecilkan dalam telefon dahulu
+   (±200 KB) dan disimpan: di pelayan, atau dalam peranti itu sendiri pada halaman tanpa pelayan.
+   Catat *di mana kad diterima* (cth. "MIHAS 2026") — ia diingat untuk kad seterusnya.
+2. **AI membaca kad** (Claude): nama, jawatan, syarikat, nama berdaftar & no.
+   pendaftaran, semua nombor telefon mengikut jenis (bimbit/WhatsApp, pejabat, faks), e-mel, laman web,
+   alamat penuh (bandar, negeri, poskod), media sosial dan teks lain (produk, nama dalam tulisan Cina/Jawi).
+   Nombor Malaysia diseragamkan (012-3456789). AI juga mencadangkan **kategori lead**. Gambar yang kabur
+   ditandakan supaya disemak teliti; gambar yang bukan kad nama dikesan.
+3. **Semak & simpan**: setiap butiran boleh disunting; pilih perniagaan, kategori, saiz, kawasan (diisi
+   daripada negeri), jurujual dan saluran (lalai *Acara*). Jika orang atau syarikat itu sudah ada
+   (nombor telefon, e-mel atau nama syarikat sama), papan pemuka menawarkan untuk **mengemas kini lead
+   itu** — hanya maklumat yang kosong diisi — dan bukan mencipta pendua.
+4. Selepas disimpan: **WhatsApp** (terus ke perbualan lead), **Telefon**, **E-mel** (draf ucapan
+   perkenalan dalam aplikasi e-mel), **Simpan ke Kenalan** (fail vCard) atau buka akaunnya.
+
+Lead daripada kad masuk ke senarai Lead, WhatsApp (untuk templat dan kempen), Akaun (dengan gambar
+kad) dan Ejen AI seperti lead lain. Halaman *Kad nama* menyenaraikan kad yang perlu disemak, yang
+disimpan dan yang gagal, dan boleh mengeksport semua kenalan sebagai satu fail `.vcf` (untuk telefon,
+Gmail/Outlook atau alat e-mel pemasaran).
+
+AI dijalankan di pelayan apabila `ANTHROPIC_API_KEY` ditetapkan; jika tidak, dalam pelayar dengan
+kunci API di halaman *Ejen AI*. Tanpa kunci, gambar tetap disimpan dan butiran boleh diisi sendiri.
+Kos: setiap kad satu panggilan API Anthropic (gambar + jawapan pendek).
+
+### Aplikasi telefon
+
+Papan pemuka boleh dipasang pada skrin utama telefon dan dibuka seperti aplikasi (skrin penuh, ikon
+JOOSONS, terus ke kamera untuk mengimbas):
+
+- **iPhone/iPad (Safari):** buka pautan → butang *Kongsi* → **Tambah ke Skrin Utama**.
+- **Android (Chrome):** buka pautan → **Pasang aplikasi** (atau menu ⋮ → *Tambah ke skrin utama*).
+
+Tekan lama ikon aplikasi untuk pintasan **Imbas kad nama**. Log masuk kekal 60 hari pada setiap peranti.
 
 ### Kategori lead & perniagaan kumpulan
 
@@ -137,22 +181,10 @@ menukar urus niaga itu kepada *kalah*. Tab **Katalog produk** menyimpan nama, ka
 1. Di Meta for Developers, cipta aplikasi *Business*, tambah produk **WhatsApp**, daftarkan nombor
    perniagaan (nombor itu tidak boleh digunakan serentak dalam aplikasi WhatsApp biasa) dan jana
    token akses kekal (System User). Catat *Phone number ID* dan *App secret*.
-2. Pasang pelayan secara awam dengan HTTPS, cth. dengan Docker (`Dockerfile` disediakan; simpan
-   `/data` pada volum kekal):
-
-   ```bash
-   docker build -t joosons .
-   docker run -p 3001:3001 -v joosons-data:/data \
-     -e DASHBOARD_PASSWORD=... -e ANTHROPIC_API_KEY=... \
-     -e WHATSAPP_TOKEN=... -e WHATSAPP_PHONE_NUMBER_ID=... \
-     -e WHATSAPP_APP_SECRET=... -e WHATSAPP_VERIFY_TOKEN=rentetan-rawak joosons
-   ```
-
-   Import senarai prospek ke dalam pelayan itu dengan `npm run import`. Dalam mod produksi pelayan
-   **enggan bermula** jika WhatsApp disambungkan tanpa `DASHBOARD_PASSWORD` (log masuk HTTP Basic untuk
-   papan pemuka dan API; webhook kekal terbuka kerana ia disahkan dengan tandatangan Meta).
+2. Pasang versi pelayan (lihat *Pasang di joosons.com/joosonssalesmarketing*) dan isi pemboleh ubah
+   `WHATSAPP_*` dalam `.env`.
 3. Dalam aplikasi Meta → WhatsApp → *Configuration*: URL panggil balik
-   `https://domain-anda/webhooks/whatsapp`, token pengesahan = `WHATSAPP_VERIFY_TOKEN`, dan langgan
+   `https://joosons.com/joosonssalesmarketing/webhooks/whatsapp`, token pengesahan = `WHATSAPP_VERIFY_TOKEN`, dan langgan
    medan **messages**.
 4. Dalam papan pemuka → WhatsApp → *Ejen WhatsApp*: isi maklumat perniagaan, isi katalog produk, dan
    pilih sama ada balasan dihantar automatik.
@@ -316,6 +348,67 @@ saiz fon 16px pada medan input di skrin kecil (elak zum automatik iOS), `100dvh`
 bar alat iOS, kad kanban boleh diseret tanpa elemen `<button>`, dan dialog pengesahan dalam
 halaman (bukan `window.confirm`).
 
+### Pasang di joosons.com/joosonssalesmarketing (server/VPS sendiri)
+
+Versi pelayan menyimpan semua data (termasuk gambar kad) dalam satu pangkalan data di server anda,
+jadi kad yang diimbas di telefon terus kelihatan di komputer dan pada telefon staf lain. Fail sedia
+ada: `Dockerfile`, `docker-compose.yml`, `.env.example` dan `deploy/` (nginx, Apache, systemd).
+
+Prasyarat: server Linux (cth. Ubuntu) yang sudah menyajikan joosons.com dengan HTTPS (nginx atau
+Apache), dan Docker (`curl -fsSL https://get.docker.com | sh`).
+
+```bash
+# 1. Kod
+sudo git clone https://github.com/jookaplee/joosonsmsb.git /opt/joosons-sales
+cd /opt/joosons-sales
+
+# 2. Tetapan: kata laluan log masuk, kata laluan senarai prospek, kunci Anthropic
+sudo cp .env.example .env && sudo nano .env
+
+# 3. Mula (dan bina semula selepas setiap kemas kini)
+sudo docker compose up -d --build
+sudo docker compose logs -f        # "Dashboard on http://localhost:3001/joosonssalesmarketing/"
+```
+
+4. **Web server:** tambah blok dalam `deploy/nginx-joosonssalesmarketing.conf` ke dalam `server { … }`
+   HTTPS joosons.com, kemudian `sudo nginx -t && sudo systemctl reload nginx` (Apache:
+   `deploy/apache-joosonssalesmarketing.conf`). Laman joosons.com yang sedia ada tidak terjejas — hanya
+   laluan `/joosonssalesmarketing/` dihantar ke papan pemuka.
+5. Buka **https://joosons.com/joosonssalesmarketing**, log masuk dengan `DASHBOARD_USER` /
+   `DASHBOARD_PASSWORD`, dan pasang pada telefon (*Aplikasi telefon* di atas).
+
+Dalam `.env`:
+
+- `DASHBOARD_PASSWORD` — **wajib**: pelayan enggan bermula dalam produksi tanpanya. Halaman log masuk
+  menetapkan kuki sesi (60 hari) dan menghadkan cubaan kata laluan; skrip boleh guna HTTP Basic.
+- `DATASET_PASSWORD` — kata laluan yang sama dengan pautan Safari: pelayan membuka senarai prospek
+  berkata laluan (`data/crm-dataset.sealed.json`) semasa mula kali pertama. Tanpanya, data demo.
+- `ANTHROPIC_API_KEY` — pembacaan kad nama dan ejen AI di pelayan (dicaj ke akaun Anthropic anda).
+- `BASE_PATH` — lalai `/joosonssalesmarketing/`; tukar jika mahu laluan lain (atau `/` untuk subdomain).
+
+Tanpa Docker: Node.js 22.18+, `npm ci && npm run build`, kemudian jalankan `server/index.ts` dengan
+`NODE_ENV=production` dan tetapan yang sama (contoh perkhidmatan: `deploy/joosons-sales.service`).
+
+**Kemas kini:** `cd /opt/joosons-sales && sudo git pull && sudo docker compose up -d --build`.
+**Sandaran** (salinan lengkap semasa pelayan berjalan, termasuk gambar kad):
+`sudo docker compose exec app npm run backup` → `/data/backups/joosons-….db` dalam volum
+`joosons-data`; salin keluar dari server secara berkala.
+
+### Pindah data dari pautan Safari (GitHub Pages)
+
+Perubahan yang dibuat pada pautan Safari disimpan dalam pelayar setiap peranti, bukan di pelayan.
+Untuk membawanya ke joosons.com:
+
+1. Pada peranti yang paling banyak digunakan, buka pautan Safari lama → **Eksport perubahan** (bar sisi,
+   atau *Lagi* pada telefon). Fail `joosons-perubahan-….json` dimuat turun (termasuk gambar kad yang
+   diimbas pada peranti itu).
+2. Di https://joosons.com/joosonssalesmarketing → **Import perubahan** → pilih fail itu.
+
+Pelayan memuatkan semula senarai prospek yang sama (seperti pada tarikh halaman lama) dan memainkan
+semula setiap perubahan mengikut urutan, jadi rekod, nombor ID dan tarikh sama seperti di pautan lama.
+Ini **menggantikan** data pelayan, jadi lakukan sekali sebelum pasukan mula menggunakan pelayan.
+Di server juga boleh: `docker compose exec app npm run import-changes -- /data/fail.json`.
+
 ### Konfigurasi (pemboleh ubah persekitaran)
 
 | Pemboleh ubah | Lalai | Keterangan |
@@ -323,9 +416,14 @@ halaman (bukan `window.confirm`).
 | `PORT` | `3001` | Port pelayan API |
 | `DB_PATH` | `data/afm.db` | Lokasi fail SQLite |
 | `DATASET_PATH` | `data/import/crm-dataset.json` | Set data prospek yang diimport (digunakan semasa mula & set semula) |
-| `DATASET_PASSWORD` | dijana | Kata laluan untuk `npm run seal` |
-| `ANTHROPIC_API_KEY` | — | Jika ditetapkan, pelayan menjalankan autopilot Ejen AI dan ejen WhatsApp sendiri |
-| `DASHBOARD_PASSWORD`, `DASHBOARD_USER` | —, `admin` | Log masuk (HTTP Basic) untuk papan pemuka dan API; wajib dalam produksi apabila WhatsApp disambungkan |
+| `DATASET_PASSWORD` | — | Kata laluan senarai prospek berkata laluan: membukanya di pelayan semasa mula, dan untuk `npm run seal` (dijana jika kosong) |
+| `DATASET_SEALED_PATH` | `data/crm-dataset.sealed.json` | Senarai prospek berkata laluan |
+| `BASE_PATH` | `/` (Docker compose: `/joosonssalesmarketing/`) | Laluan URL papan pemuka, cth. `/joosonssalesmarketing/` untuk joosons.com/joosonssalesmarketing |
+| `CARD_READER` | — | `off`: kad dibaca dalam pelayar walaupun `ANTHROPIC_API_KEY` ditetapkan |
+| `TRUST_PROXY` | `loopback, linklocal, uniquelocal` | Proksi yang dipercayai (nginx/Apache) untuk HTTPS dan alamat IP |
+| `ALLOW_NO_LOGIN` | — | `true` membenarkan produksi tanpa log masuk (tidak disyorkan) |
+| `ANTHROPIC_API_KEY` | — | Jika ditetapkan, pelayan membaca kad nama dan menjalankan autopilot Ejen AI dan ejen WhatsApp sendiri |
+| `DASHBOARD_PASSWORD`, `DASHBOARD_USER` | —, `admin` | Log masuk (halaman log masuk + kuki sesi, atau HTTP Basic) untuk papan pemuka dan API; wajib dalam produksi |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` | — | Sambungan WhatsApp Business Platform (Cloud API) |
 | `WHATSAPP_VERIFY_TOKEN` | — | Token pengesahan webhook (rentetan rawak anda sendiri) |
 | `WHATSAPP_API_VERSION` | `v23.0` | Versi Graph API |
@@ -372,6 +470,12 @@ server/   Express 5 + node:sqlite
   crud.ts       urus niaga, lead (+penukaran), kempen, akaun
   categories.ts       perniagaan & kategori: data permulaan, migrasi pangkalan data lama
   categories-store.ts perniagaan & kategori lead: API dan peraturan lead/akaun
+  cards-store.ts      kad nama: simpan bacaan, semak pendua, simpan sebagai lead + akaun
+  images-store.ts     gambar kad di pelayan (SQLite), semakan jenis fail
+  auth.ts             halaman log masuk, kuki sesi bertandatangan, had cubaan
+  dataset.ts          data permulaan pelayan (senarai prospek biasa/berkata laluan, atau demo)
+  replay.ts           pindah perubahan dari halaman tanpa pelayan (`npm run import-changes`)
+  backup-cli.ts       `npm run backup` (salinan pangkalan data semasa berjalan)
   schema.ts     skema + jenis Db mudah alih (node:sqlite / sql.js)
   routes.ts     penghala API bebas pengangkutan (Express & pelayar)
   app.ts        pembalut Express + penyajian binaan produksi
@@ -379,12 +483,17 @@ server/   Express 5 + node:sqlite
 shared/agent.ts         tetapan, normalisasi nilai, prompt & skema laporan ejen
 shared/whatsapp.ts      jenis nombor, pautan wa.me, templat & ruang isi, tetapan ejen WhatsApp
 shared/wa-agent.ts      ejen WhatsApp (Claude + alat katalog/pesanan/serah kepada staf)
+shared/cards.ts         medan kad nama, pembersihan, skema & prompt bacaan, vCard
+shared/card-reader.ts   baca gambar kad dengan Claude (penglihatan + output berstruktur)
 shared/agent-runner.ts  satu kitaran ejen (Anthropic SDK, carian web) - pelayar & pelayan
 client/   React 19 + Vite + Recharts
   lib/          i18n (BM/EN), format Ringgit, penapis URL, klien API
   standalone/   penyesuai sql.js + API dalam pelayar (versi kendiri)
   components/   carta, jadual, borang, baris penapis
   pages/        halaman papan pemuka & urus data
+  cards/        imbas (kamera/galeri), semak & simpan, gambar dalam peranti (IndexedDB)
+public/   manifest aplikasi telefon & ikon
+deploy/   konfigurasi nginx/Apache/systemd untuk joosons.com/joosonssalesmarketing
 ```
 
 ### Ringkasan API
@@ -411,6 +520,13 @@ client/   React 19 + Vite + Recharts
 | `POST /api/wa/send`, `GET/POST /webhooks/whatsapp` | Business API: hantar mesej / webhook Meta (pengesahan dan mesej masuk bertandatangan) |
 | `GET/POST /api/products`, `PATCH/DELETE /api/products/:id` | Katalog produk |
 | `GET/POST /api/orders`, `GET/PATCH /api/orders/:id`, `GET /api/orders/summary` | Pesanan: status `pending`→`confirmed`→`processing`→`delivered` atau `cancelled` |
+| `GET /api/cards`, `GET /api/cards/:id`, `GET /api/cards/summary` | Kad nama (penapis `status`: `open`/status, `search`); butiran termasuk lead yang mungkin sama |
+| `POST /api/cards`, `PATCH /api/cards/:id`, `DELETE /api/cards/:id` | Cipta kad daripada gambar, simpan bacaan AI (`reading`) atau suntingan (`fields`), buang |
+| `POST /api/cards/:id/read` | Baca kad dengan AI di pelayan (`ANTHROPIC_API_KEY`) |
+| `POST /api/cards/:id/save` | Simpan sebagai lead + akaun, atau lengkapkan lead sedia ada (`lead_id`) |
+| `POST /api/images`, `GET /api/images/:id` | Gambar kad (JPEG/PNG/WebP, maks. 8 MB) |
+| `GET/POST /login`, `POST /logout`, `GET /api/session` | Log masuk pelayan (apabila `DASHBOARD_PASSWORD` ditetapkan) |
+| `POST /api/admin/import-changes` | Pindah perubahan dari halaman tanpa pelayan (menggantikan data pelayan) |
 | `POST /api/agent/start` | Mulakan kitaran di pelayan (hanya jika `ANTHROPIC_API_KEY` ditetapkan) |
 | `GET /api/meta` | Senarai jurujual, kempen dan tarikh rujukan |
 
@@ -420,7 +536,8 @@ dipaparkan dalam bahasa pengguna oleh antara muka.
 ## Nota & pembangunan seterusnya
 
 - Log masuk pelayan ialah satu kata laluan bersama (`DASHBOARD_PASSWORD`); akaun berasingan bagi setiap
-  staf belum ada.
+  staf belum ada, jadi kad nama direkodkan di bawah nama pengguna yang sama.
+- Imbasan memerlukan internet (gambar dihantar ke pelayan dan dibaca oleh AI); mod luar talian belum ada.
 - Data sebenar boleh dimasukkan melalui `npm run import`, API CRUD atau terus ke jadual SQLite
   (skema di `server/schema.ts`). Integrasi CRM (cth. Salesforce/HubSpot) dan iklan (Google/LinkedIn Ads)
   boleh ditambah sebagai tugas penyegerakan yang menulis ke jadual yang sama.

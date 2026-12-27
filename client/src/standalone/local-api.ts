@@ -229,7 +229,13 @@ export async function createLocalApi(deps: { SQL: SqlJsStatic; store: Store | nu
     return { status: res.status, body: res.body === undefined ? undefined : JSON.parse(JSON.stringify(res.body)) };
   }
 
-  return { request };
+  /** Everything saved on top of the starting data, for moving it to a server (see server/replay.ts). */
+  async function exportChanges(): Promise<{ base: string; anchor: string; epoch: string; changes: Pick<ChangeRecord, 'ts' | 'method' | 'path' | 'today' | 'body'>[] }> {
+    await serial(async () => syncForeign());
+    return { base: base.id, anchor, epoch, changes: journal.map(({ ts, method, path, today: day, body }) => ({ ts, method, path, today: day, body })) };
+  }
+
+  return { request, exportChanges };
 }
 
 // ---------- The page's single instance ----------
@@ -260,6 +266,11 @@ function api() {
     return createLocalApi({ SQL, store, base });
   })();
   return instance;
+}
+
+/** The saved changes of this page (for "Export saved changes"). */
+export async function localExport() {
+  return (await api()).exportChanges();
 }
 
 /** Same contract as an HTTP call: JSON in, JSON out, status code. */
