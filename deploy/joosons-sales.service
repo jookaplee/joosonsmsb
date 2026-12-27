@@ -1,0 +1,19 @@
+# Without Docker: run with Node.js 22.18+ as a systemd service.
+#   sudo cp deploy/joosons-sales.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now joosons-sales
+# The code is in /opt/joosons-sales (git clone, then: npm ci && npm run build),
+# the settings in /opt/joosons-sales/.env (see .env.example).
+[Unit]
+Description=JOOSONS Jualan & Pemasaran dashboard
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/joosons-sales
+EnvironmentFile=/opt/joosons-sales/.env
+Environment=NODE_ENV=production DB_PATH=/opt/joosons-sales/data/afm.db
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/index.ts
+Restart=always
+User=www-data
+
+[Install]
+WantedBy=multi-user.target

@@ -9,6 +9,11 @@ export const config = {
   dbPath: process.env.DB_PATH ?? resolve(root, 'data', 'afm.db'),
   /** Imported prospect list (see `npm run import`); used as the starting data when present. */
   datasetPath: process.env.DATASET_PATH ?? resolve(root, 'data', 'import', 'crm-dataset.json'),
+  /** Password-protected prospect list kept in the repository (see `npm run seal`), opened with DATASET_PASSWORD. */
+  sealedPath: process.env.DATASET_SEALED_PATH ?? resolve(root, 'data', 'crm-dataset.sealed.json'),
+  datasetPassword: process.env.DATASET_PASSWORD || undefined,
+  /** URL path the dashboard is served under, e.g. /joosonssalesmarketing/ for joosons.com/joosonssalesmarketing. */
+  basePath: process.env.BASE_PATH ?? '/',
   appName: process.env.APP_NAME ?? 'JOOSONS',
   /** Override "today" (YYYY-MM-DD) for reproducible demos and tests. */
   today: process.env.TODAY,
@@ -16,6 +21,8 @@ export const config = {
   allowReset: process.env.ALLOW_RESET ? process.env.ALLOW_RESET === 'true' : process.env.NODE_ENV !== 'production',
   /** The server runs the AI lead agent when an Anthropic API key is configured (AGENT=off disables it). */
   agent: !!process.env.ANTHROPIC_API_KEY && process.env.AGENT !== 'off',
+  /** The server reads business card photos with that key (CARD_READER=off leaves it to each browser). */
+  cardReader: !!process.env.ANTHROPIC_API_KEY && process.env.CARD_READER !== 'off',
   /** Dashboard sign-in (HTTP Basic). Required in production once WhatsApp is connected. */
   auth: process.env.DASHBOARD_PASSWORD ? { user: process.env.DASHBOARD_USER || 'admin', password: process.env.DASHBOARD_PASSWORD } : undefined,
   /** WhatsApp Business Platform (Cloud API); see README. */

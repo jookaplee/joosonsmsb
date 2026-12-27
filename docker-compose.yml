@@ -1,0 +1,22 @@
+# JOOSONS Jualan & Pemasaran at https://joosons.com/joosonssalesmarketing
+#   cp .env.example .env   # then fill in the passwords and keys
+#   docker compose up -d --build
+# nginx (or Apache) on the same server passes /joosonssalesmarketing/ to port 3001:
+# see deploy/nginx-joosonssalesmarketing.conf.
+services:
+  app:
+    build: .
+    image: joosons-sales
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BASE_PATH: ${BASE_PATH:-/joosonssalesmarketing/}
+      PORT: "3001"
+    # Only the web server on this machine can reach it (HOST_PORT in .env, default 3001).
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3001}:3001"
+    volumes:
+      - joosons-data:/data
+
+volumes:
+  joosons-data:

@@ -2,9 +2,19 @@
 <html lang="ms">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The server rewrites this to where the dashboard lives, e.g. /joosonssalesmarketing/. -->
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0a66d9" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <!-- Installable as an app on phones (Add to Home Screen / Install app). -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="JOOSONS" />
     <title>JOOSONS · Jualan &amp; Pemasaran</title>
     <script>
       // Apply the saved theme before first paint to avoid a flash.

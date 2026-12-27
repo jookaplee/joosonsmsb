@@ -15,6 +15,7 @@ import { wrapSqlJs } from './sqljs-db.ts';
 import { browserStore, connectArtifactStore, type ChangeRecord, type Store } from './persistence.ts';
 import { datasetFingerprint, importCrm, parseCrmInput } from '../../../server/import-crm.ts';
 import { sealedDataset, unlockedDataset } from './unlock.ts';
+import { changesFileProblem, changesFileTag, type ChangesFile } from '../../../shared/changes-file.ts';
 
 export type PersistenceMode = 'cloud' | 'device' | 'memory' | 'readonly';
 
@@ -44,8 +45,11 @@ export function crmBase(text: string): BaseData {
   return { id: `crm-${datasetFingerprint(text)}`, load: (db, today) => void importCrm(db, dataset, { today }) };
 }
 
+/** Keeps the card photos of an imported export in this device; returns how many were kept. */
+export type SavePhotos = (images: Record<string, { mime: string; data: string }>) => Promise<number>;
+
 /** Creates an API instance. `store` null = in-memory only. */
-export async function createLocalApi(deps: { SQL: SqlJsStatic; store: Store | null; today?: () => string; base?: BaseData }) {
+export async function createLocalApi(deps: { SQL: SqlJsStatic; store: Store | null; today?: () => string; base?: BaseData; savePhotos?: SavePhotos }) {
   const today = deps.today ?? todayLocal;
   const { SQL, store } = deps;
   const base = deps.base ?? DEMO_BASE;
@@ -84,18 +88,22 @@ export async function createLocalApi(deps: { SQL: SqlJsStatic; store: Store | nu
     }
   };
 
-  /** Rebuilds the starting data from `seedDate` and replays `changes` on top. */
-  const build = (seedDate: string, changes: ChangeRecord[]) => {
+  /** Rebuilds the starting data from `seedDate` and replays `changes` on top. Returns the changes that failed. */
+  const build = (seedDate: string, changes: ChangeRecord[]): string[] => {
     const raw = new SQL.Database();
     db = wrapSqlJs(raw);
     initSchema(db);
     base.load(db, seedDate);
     handle = createRouter({ db, today: () => replayDate ?? today(), appName: 'JOOSONS', allowReset: true }).handle;
     anchor = seedDate;
-    let failed = 0;
-    for (const c of changes) if (apply(c).status >= 400) failed++;
-    if (failed) console.warn(`[joosonsmsb] ${failed} saved change(s) could not be replayed`);
+    const errors: string[] = [];
+    for (const c of changes) {
+      const res = apply(c);
+      if (res.status >= 400) errors.push(`${c.method} ${c.path}: ${(res.body as { error?: string } | undefined)?.error ?? res.status}`);
+    }
+    if (errors.length) console.warn(`[joosonsmsb] ${errors.length} saved change(s) could not be replayed`);
     journal = [...changes];
+    return errors;
   };
 
   // Initial load.
@@ -198,6 +206,48 @@ export async function createLocalApi(deps: { SQL: SqlJsStatic; store: Store | nu
     return { status: 200, body: counts };
   };
 
+  /**
+   * Replaces this page's data with an export from another browser-only page
+   * (e.g. the old Safari link): its starting data as of that page's date, then
+   * its saved changes, as the server import does (server/replay.ts). The new
+   * journal is saved before the switch, so a failed save leaves the page as it was.
+   */
+  const importFile = async (file: unknown, force: boolean): Promise<ApiResult> => {
+    if (!store || !saving()) return err(403, 'read_only', 'You can view this page but not save changes.');
+    const problem = changesFileProblem(file);
+    if (problem) return err(400, 'bad_export', `Not an export of saved changes: ${problem}`);
+    const f = file as ChangesFile;
+    if (f.base !== base.id) return err(409, 'other_base', 'This export comes from a page with different starting data');
+    const tag = changesFileTag(f);
+    if (!force) {
+      const meta = await store.readMeta().catch(() => null);
+      if (meta?.base === base.id && meta.imported === tag) return err(409, 'already_imported', 'These changes were already imported');
+    }
+    const next = randomId();
+    let prev = 0;
+    const records: ChangeRecord[] = f.changes.map((c) => {
+      const ts = typeof c.ts === 'number' && Number.isFinite(c.ts) && c.ts > prev ? c.ts : prev + 1;
+      prev = ts;
+      return { epoch: next, ts, method: c.method, path: c.path, today: c.today, body: c.body === undefined ? undefined : JSON.parse(JSON.stringify(c.body)), origin };
+    });
+    // Photos first: when the data appears, its card photos are already there.
+    const images = deps.savePhotos ? await deps.savePhotos(f.images ?? {}).catch(() => 0) : 0;
+    try {
+      if (store.appendChanges) await store.appendChanges(records);
+      else for (const r of records) await store.appendChange(r);
+      await store.writeMeta({ epoch: next, anchor: f.anchor, base: base.id, imported: tag });
+    } catch {
+      void store.pruneOtherEpochs(epoch).catch(() => {}); // drops what was saved of the import
+      return err(503, 'persist_failed', 'The change could not be saved. Please try again.');
+    }
+    epoch = next;
+    metaSaved = true;
+    staleData = false;
+    void store.pruneOtherEpochs(next).catch(() => {});
+    const errors = build(f.anchor, records);
+    return { status: 200, body: { applied: records.length - errors.length, failed: errors.length, images, errors: errors.slice(0, 20) } };
+  };
+
   // Writes run one at a time, in order.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -218,6 +268,7 @@ export async function createLocalApi(deps: { SQL: SqlJsStatic; store: Store | nu
     } else {
       res = await serial(async () => {
         if (path === '/admin/reset') return reset();
+        if (path === '/admin/import-changes' && m === 'POST') return importFile(body, query.force === '1');
         if (mode === 'readonly') return err(403, 'read_only', 'You can view this page but not save changes.');
         await syncForeign();
         const input = body === undefined ? undefined : JSON.parse(JSON.stringify(body));
@@ -229,12 +280,24 @@ export async function createLocalApi(deps: { SQL: SqlJsStatic; store: Store | nu
     return { status: res.status, body: res.body === undefined ? undefined : JSON.parse(JSON.stringify(res.body)) };
   }
 
-  return { request };
+  /** Everything saved on top of the starting data, for moving it to a server (see server/replay.ts). */
+  async function exportChanges(): Promise<{ base: string; anchor: string; epoch: string; changes: Pick<ChangeRecord, 'ts' | 'method' | 'path' | 'today' | 'body'>[] }> {
+    await serial(async () => syncForeign());
+    return { base: base.id, anchor, epoch, changes: journal.map(({ ts, method, path, today: day, body }) => ({ ts, method, path, today: day, body })) };
+  }
+
+  return { request, exportChanges };
 }
 
 // ---------- The page's single instance ----------
 
 let instance: ReturnType<typeof createLocalApi> | null = null;
+let devicePhotoSaver: SavePhotos | null = null;
+
+/** How this page keeps the card photos of an imported export (cards/photos.ts, set by the import dialog). */
+export function setDevicePhotoSaver(save: SavePhotos): void {
+  devicePhotoSaver = save;
+}
 
 function api() {
   // A locked page must never fall back to demo data: the base mismatch would
@@ -257,9 +320,14 @@ function api() {
         console.warn('[joosonsmsb] embedded dataset could not be read; using demo data', e);
       }
     }
-    return createLocalApi({ SQL, store, base });
+    return createLocalApi({ SQL, store, base, savePhotos: (images) => (devicePhotoSaver ? devicePhotoSaver(images) : Promise.resolve(0)) });
   })();
   return instance;
+}
+
+/** The saved changes of this page (for "Export saved changes"). */
+export async function localExport() {
+  return (await api()).exportChanges();
 }
 
 /** Same contract as an HTTP call: JSON in, JSON out, status code. */

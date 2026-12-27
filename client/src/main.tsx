@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import { App } from './App.tsx';
@@ -9,7 +9,9 @@ import { DatasetGate } from './components/LockScreen.tsx';
 import './styles.css';
 
 // Hosted standalone pages can't rely on the URL path, so routing stays in memory there.
-const Router = STANDALONE ? MemoryRouter : BrowserRouter;
+// On a server the dashboard lives under <base href> (e.g. /joosonssalesmarketing/).
+const basename = new URL(document.baseURI).pathname.replace(/\/+$/, '') || undefined;
+const Router = ({ children }: { children: ReactNode }) => (STANDALONE ? <MemoryRouter>{children}</MemoryRouter> : <BrowserRouter basename={basename}>{children}</BrowserRouter>);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

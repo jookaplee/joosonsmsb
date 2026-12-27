@@ -6,7 +6,8 @@
 // or JSON - either the lead array itself or {leads, categories}.
 
 import { clearAll, ensureWaTemplates, tx, type Db } from './schema.ts';
-import { FALLBACK_CATEGORY, type AbmTier, type Region, type Segment } from '../shared/constants.ts';
+import { FALLBACK_CATEGORY, type AbmTier, type Segment } from '../shared/constants.ts';
+import { regionOf } from '../shared/regions.ts';
 import { categoryResolver, defaultBusinessId, ensureCategories, slugKey } from './categories.ts';
 
 export interface CrmRecord {
@@ -88,31 +89,8 @@ export function tierOf(sales: number | undefined): Segment {
   return v >= 1_000_000 ? 'enterprise' : v >= 300_000 ? 'midmarket' : 'smb';
 }
 
-const REGION_WORDS: [Region, string[]][] = [
-  ['sabah', ['sabah', 'kota kinabalu', 'labuan', 'sandakan', 'tawau']],
-  ['sarawak', ['sarawak', 'kuching', 'miri', 'sibu', 'bintulu']],
-  ['northern', ['pulau pinang', 'penang', 'perak', 'kedah', 'perlis', 'ipoh', 'alor setar', 'langkawi', 'butterworth', 'taiping']],
-  ['southern', ['johor', 'melaka', 'malacca', 'sembilan', 'seremban', 'nilai', 'muar', 'batu pahat', 'kluang']],
-  ['east_coast', ['pahang', 'kelantan', 'terengganu', 'kuantan', 'kota bharu', 'temerloh']],
-  [
-    'klang_valley',
-    [
-      'kuala lumpur', 'lembah klang', 'selangor', 'putrajaya', 'cyberjaya', 'klang', 'bangi', 'kajang', 'ttdi', 'subang',
-      'bangsar', 'tropicana', 'wangsa maju', 'puchong', 'ampang', 'petaling', 'kelana jaya', 'keramat', 'shah alam',
-      'setia alam', 'damansara', 'cheras', 'gombak', 'rawang', 'sepang', 'serdang', 'semenyih', 'mont kiara', 'sentul',
-    ],
-  ],
-];
-
-/** Maps a state/town to one of the dashboard's regions; unknown places default to the Klang Valley. */
-export function regionOf(primary: string | undefined, full?: string): Region {
-  const p = ` ${String(primary ?? '').toLowerCase()} `;
-  if (/\bkl\b/.test(p)) return 'klang_valley';
-  for (const text of [p, String(full ?? '').toLowerCase()]) {
-    for (const [region, words] of REGION_WORDS) if (words.some((w) => text.includes(w))) return region;
-  }
-  return 'klang_valley';
-}
+/** Maps a state/town to one of the dashboard's regions (shared with the browser). */
+export { regionOf };
 
 /** The category key of a record ("other" when it has none). */
 export function categoryOf(category: string | undefined): string {

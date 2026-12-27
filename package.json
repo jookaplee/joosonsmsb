@@ -18,11 +18,15 @@
     "test": "node --disable-warning=ExperimentalWarning --test \"server/tests/**/*.test.ts\"",
     "build:standalone": "vite build --mode standalone && node scripts/build-artifact.mjs",
     "import": "node --disable-warning=ExperimentalWarning server/import-cli.ts",
-    "seal": "node --disable-warning=ExperimentalWarning server/seal-cli.ts"
+    "seal": "node --disable-warning=ExperimentalWarning server/seal-cli.ts",
+    "import-changes": "node --disable-warning=ExperimentalWarning server/import-changes-cli.ts",
+    "backup": "node --disable-warning=ExperimentalWarning server/backup-cli.ts",
+    "setup-check": "node --disable-warning=ExperimentalWarning server/setup-check-cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
-    "express": "5.2.1"
+    "express": "5.2.1",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@types/express": "5.0.6",

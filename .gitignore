@@ -7,3 +7,5 @@ data/*.db-*
 .env
 dist-standalone/
 data/import/
+docker-compose.override.yml
+install-report.txt

@@ -8,9 +8,9 @@ export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone';
   return {
     plugins: [react()],
-    // The standalone build is a self-contained page (in-browser database), so it
-    // uses relative asset URLs and a single bundle that can be inlined.
-    base: standalone ? './' : '/',
+    // Relative asset URLs: the standalone build is a self-contained page, and the
+    // server build is served under any path (<base href> is set by the server).
+    base: './',
     server: {
       port: 5173,
       proxy: {

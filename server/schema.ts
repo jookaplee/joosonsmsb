@@ -4,7 +4,7 @@
 import { DEFAULT_WA_TEMPLATES } from '../shared/whatsapp.ts';
 import { ensureCategories } from './categories.ts';
 
-export type SqlValue = string | number | null;
+export type SqlValue = string | number | null | Uint8Array;
 
 export interface Stmt {
   all(...params: SqlValue[]): unknown[];
@@ -268,6 +268,36 @@ CREATE TABLE IF NOT EXISTS lead_categories (
   active      INTEGER NOT NULL DEFAULT 1,
   sort        INTEGER NOT NULL DEFAULT 0
 );
+
+-- Business cards scanned from phones: photos (server only) and what was read.
+CREATE TABLE IF NOT EXISTS images (
+  id         INTEGER PRIMARY KEY,
+  mime       TEXT NOT NULL,
+  bytes      INTEGER NOT NULL,
+  data       BLOB NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cards (
+  id         INTEGER PRIMARY KEY,
+  status     TEXT NOT NULL DEFAULT 'new',
+  front      TEXT,
+  back       TEXT,
+  thumb      TEXT,
+  fields     TEXT,
+  confidence TEXT,
+  category   TEXT,
+  is_card    INTEGER,
+  source     TEXT,
+  error      TEXT,
+  lead_id    INTEGER REFERENCES leads(id) ON DELETE SET NULL,
+  account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  created_by TEXT,
+  model      TEXT,
+  created_at TEXT NOT NULL,
+  read_at    TEXT,
+  saved_at   TEXT
+);
 `;
 
 /** Columns added after the first release; older databases get them on open. */
@@ -337,6 +367,7 @@ export function clearAll(db: Db): void {
     DELETE FROM agent_findings; DELETE FROM agent_runs;
     DELETE FROM activities; DELETE FROM deals; DELETE FROM leads; DELETE FROM campaigns;
     DELETE FROM accounts; DELETE FROM quotas; DELETE FROM reps; DELETE FROM meta;
+    DELETE FROM cards; DELETE FROM images;
     DELETE FROM lead_categories; DELETE FROM businesses;
   `);
 }

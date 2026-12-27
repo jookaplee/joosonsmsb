@@ -1,5 +1,6 @@
 import type { AgentField, AgentSettings, Candidate, Confidence } from './agent.ts';
 import type { PhoneType, WaSettings } from './whatsapp.ts';
+import type { CardConfidence, CardFields, CardStatus } from './cards.ts';
 import type {
   AbmTier,
   ActivityType,
@@ -322,6 +323,73 @@ export interface AccountDetail {
   deals: DealRow[];
   leads: LeadRow[];
   activities: (Activity & { rep_name: string })[];
+  /** Business cards scanned for this account or its leads. */
+  cards: CardRow[];
+}
+
+// ---------- Business cards ----------
+
+/** A scanned business card: its photos, what was read from it and the lead it became. */
+export interface Card {
+  id: number;
+  status: CardStatus;
+  /** Photo references: "img:<id>" on a server, "idb:<uuid>" in a browser-only page. */
+  front: string | null;
+  back: string | null;
+  thumb: string | null;
+  fields: CardFields | null;
+  confidence: CardConfidence | null;
+  /** Category suggested by Claude. */
+  category: string | null;
+  /** 0 when the photo was not a business card. */
+  is_card: number | null;
+  /** Where the card was received (event, visit). */
+  source: string | null;
+  error: string | null;
+  lead_id: number | null;
+  account_id: number | null;
+  created_by: string | null;
+  model: string | null;
+  created_at: string;
+  read_at: string | null;
+  saved_at: string | null;
+}
+
+export interface CardRow extends Card {
+  lead_name: string | null;
+  lead_status: LeadStatus | null;
+  account_name: string | null;
+}
+
+/** An existing lead that looks like the same person or company. */
+export interface CardMatch {
+  lead_id: number;
+  account_id: number | null;
+  name: string;
+  company: string;
+  phone: string | null;
+  email: string | null;
+  status: LeadStatus;
+  reason: 'phone' | 'email' | 'company';
+}
+
+export interface CardDetail {
+  card: CardRow;
+  matches: CardMatch[];
+}
+
+export interface CardSummary {
+  counts: Record<CardStatus, number> & { total: number };
+  /** Cards are read by the server (its own Anthropic key). */
+  server: boolean;
+}
+
+export interface CardSaveResult {
+  card: CardRow;
+  lead_id: number;
+  account_id: number;
+  /** false when an existing lead was completed instead. */
+  created: boolean;
 }
 
 export interface Paged<T> {

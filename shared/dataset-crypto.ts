@@ -102,3 +102,211 @@ export function isSealedDataset(v: unknown): v is SealedDataset {
   const s = v as SealedDataset;
   return !!s && s.v === 1 && s.kdf === 'PBKDF2-SHA256' && typeof s.salt === 'string' && typeof s.iv === 'string' && typeof s.ct === 'string' && Number.isInteger(s.iter) && s.iter > 0;
 }
+
+// ---------- Version 2: one sign-in per account ----------
+//
+// The dataset is encrypted once with a random data key. For every account the
+// data key is wrapped (AES-GCM) under a key derived from that account's
+// password, like the key slots of an encrypted disk: any listed account opens
+// the data and no password is stored. Slot i belongs to account i of the
+// account list, which is itself encrypted with the data key, so the public page
+// shows no email address or phone number, not even as a hash (a phone number's
+// hash is easy to reverse). Signing in tries the password on each slot and then
+// checks the email or phone number typed against that slot's account.
+// Accounts are fixed in the file: they cannot be removed or changed from the
+// app, only by sealing again (`npm run seal`).
+
+export type AccountRole = 'owner' | 'superuser' | 'admin' | 'staff';
+
+export interface DatasetAccount {
+  email: string;
+  name: string;
+  phone?: string;
+  roles: AccountRole[];
+  /** Fixed account: cannot be removed or changed from the app. */
+  locked: boolean;
+}
+
+export interface SealedSlot {
+  iter: number;
+  /** base64 */
+  salt: string;
+  /** base64 */
+  iv: string;
+  /** base64: the data key, encrypted under the key derived from this account's password */
+  key: string;
+}
+
+export interface SealedDatasetV2 {
+  v: 2;
+  kdf: 'PBKDF2-SHA256';
+  /** base64 */
+  iv: string;
+  /** base64 ciphertext of the dataset JSON under the data key, GCM tag included */
+  ct: string;
+  /** One per account, in the order of the account list. */
+  slots: SealedSlot[];
+  /** The accounts (DatasetAccount[] JSON), encrypted under the data key. */
+  people: { iv: string; ct: string };
+}
+
+export type AnySealedDataset = SealedDataset | SealedDatasetV2;
+
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+/** Malaysian numbers in local form: "+60 12-345 6789" and "012-3456789" both give "0123456789". */
+export function normalizePhone(phone: string): string {
+  const d = phone.replace(/\D/g, '');
+  return d.startsWith('60') && d.length >= 11 ? `0${d.slice(2)}` : d;
+}
+
+/** What a person types to sign in: an email address or a phone number. */
+export const normalizeLogin = (login: string): string => (login.includes('@') ? normalizeEmail(login) : normalizePhone(login));
+
+/** Whether a sign-in name (normalized) is this account's email or phone number. */
+export function loginMatches(account: DatasetAccount, login: string): boolean {
+  if (!login) return false;
+  if (login.includes('@')) return normalizeEmail(account.email) === login;
+  return login.length >= 9 && !!account.phone && normalizePhone(account.phone) === login;
+}
+
+/** Account passwords are case-sensitive; only spaces around them are ignored. */
+const accountPassword = (p: string): string => p.normalize('NFC').trim();
+
+async function passwordKey(password: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<DatasetKey> {
+  const material = await subtle().importKey('raw', new TextEncoder().encode(accountPassword(password)), 'PBKDF2', false, ['deriveKey']);
+  return subtle().deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+async function encryptText(key: DatasetKey, text: string): Promise<{ iv: string; ct: string }> {
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text)));
+  return { iv: toB64(iv), ct: toB64(ct) };
+}
+
+async function decryptText(key: DatasetKey, box: { iv: string; ct: string }): Promise<string> {
+  return new TextDecoder().decode(await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.ct)));
+}
+
+/**
+ * Seals `text` so that each account opens it with its own email (or phone
+ * number) and password. Passwords need 12+ characters.
+ */
+export async function sealDatasetForAccounts(
+  text: string,
+  accounts: (DatasetAccount & { password: string })[],
+  iterations = DEFAULT_ITERATIONS,
+): Promise<SealedDatasetV2> {
+  if (!accounts.length) throw new Error('no_accounts');
+  const emails = new Set<string>();
+  const phones = new Set<string>();
+  for (const a of accounts) {
+    const email = normalizeEmail(a.email);
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error(`bad_email:${a.email}`);
+    if (emails.has(email)) throw new Error(`duplicate_email:${email}`);
+    emails.add(email);
+    if (a.phone?.trim()) {
+      const phone = normalizePhone(a.phone);
+      if (phone.length < 9) throw new Error(`bad_phone:${email}`);
+      if (phones.has(phone)) throw new Error(`duplicate_phone:${phone}`);
+      phones.add(phone);
+    }
+    if (accountPassword(a.password).length < 12) throw new Error(`password_too_short:${email}`);
+  }
+  const raw = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const dataKey = await subtle().importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt']);
+  const data = await encryptText(dataKey, text);
+  const people: DatasetAccount[] = accounts.map((a) => ({
+    email: normalizeEmail(a.email),
+    name: a.name?.trim() || normalizeEmail(a.email),
+    ...(a.phone?.trim() ? { phone: normalizePhone(a.phone) } : {}),
+    roles: [...a.roles],
+    locked: !!a.locked,
+  }));
+  const slots: SealedSlot[] = [];
+  for (const a of accounts) {
+    const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+    const wrap = await passwordKey(a.password, salt, iterations);
+    const key = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv }, wrap, raw));
+    slots.push({ iter: iterations, salt: toB64(salt), iv: toB64(iv), key: toB64(key) });
+  }
+  return { v: 2, kdf: 'PBKDF2-SHA256', ...data, slots, people: await encryptText(dataKey, JSON.stringify(people)) };
+}
+
+async function readPeople(sealed: SealedDatasetV2, key: DatasetKey): Promise<DatasetAccount[]> {
+  try {
+    const v: unknown = JSON.parse(await decryptText(key, sealed.people));
+    return Array.isArray(v) ? (v as DatasetAccount[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Opens a v2 dataset with a data key (a fresh sign-in or one a device remembered). Rejects when the key does not fit. */
+export async function openDatasetV2(sealed: SealedDatasetV2, key: DatasetKey): Promise<{ text: string; people: DatasetAccount[] }> {
+  const text = await decryptText(key, sealed);
+  return { text, people: await readPeople(sealed, key) };
+}
+
+async function unwrapSlot(slot: SealedSlot, password: string): Promise<DatasetKey | null> {
+  try {
+    const wrap = await passwordKey(password, fromB64(slot.salt), slot.iter);
+    const raw = new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(slot.iv) }, wrap, fromB64(slot.key)));
+    return await subtle().importKey('raw', raw, { name: 'AES-GCM' }, true, ['decrypt']);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Signs in to a v2 dataset with an email address or phone number and a
+ * password. Null when no account has both.
+ */
+export async function openWithAccount(
+  sealed: SealedDatasetV2,
+  login: string,
+  password: string,
+): Promise<{ key: DatasetKey; text: string; account: DatasetAccount } | null> {
+  const want = normalizeLogin(login);
+  if (!want) return null;
+  for (let i = 0; i < sealed.slots.length; i++) {
+    const key = await unwrapSlot(sealed.slots[i], password);
+    if (!key) continue;
+    const account = (await readPeople(sealed, key))[i];
+    if (account && loginMatches(account, want)) return { key, text: await decryptText(key, sealed), account };
+  }
+  return null;
+}
+
+/**
+ * Opens either version with a password alone (the server's DATASET_PASSWORD,
+ * `npm run seal` re-keying): for v2, any account's password. Rejects when it does not fit.
+ */
+export async function openWithPassword(sealed: AnySealedDataset, password: string): Promise<string> {
+  if (sealed.v === 1) return openDataset(sealed, await keyForPassword(sealed, password));
+  for (const slot of sealed.slots) {
+    const key = await unwrapSlot(slot, password);
+    if (key) return (await openDatasetV2(sealed, key)).text;
+  }
+  throw new Error('wrong_password');
+}
+
+export function isSealedDatasetV2(v: unknown): v is SealedDatasetV2 {
+  const s = v as SealedDatasetV2;
+  return (
+    !!s &&
+    s.v === 2 &&
+    s.kdf === 'PBKDF2-SHA256' &&
+    typeof s.iv === 'string' &&
+    typeof s.ct === 'string' &&
+    !!s.people &&
+    typeof s.people.iv === 'string' &&
+    typeof s.people.ct === 'string' &&
+    Array.isArray(s.slots) &&
+    s.slots.length > 0 &&
+    s.slots.every((x) => !!x && typeof x.salt === 'string' && typeof x.iv === 'string' && typeof x.key === 'string' && Number.isInteger(x.iter) && x.iter > 0)
+  );
+}
+
+export const isAnySealedDataset = (v: unknown): v is AnySealedDataset => isSealedDataset(v) || isSealedDatasetV2(v);
