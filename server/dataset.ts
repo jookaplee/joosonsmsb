@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { Db } from './schema.ts';
 import { datasetFingerprint, importCrm, parseCrmInput } from './import-crm.ts';
 import { seed } from './seed.ts';
-import { isSealedDataset, keyForPassword, openDataset } from '../shared/dataset-crypto.ts';
+import { isAnySealedDataset, openWithPassword } from '../shared/dataset-crypto.ts';
 
 /** Demo data id; the same as the browser build's (client/src/standalone/local-api.ts). */
 export const DEMO_BASE_ID = 'demo-2';
@@ -41,13 +41,14 @@ export async function loadStartingData(o: { datasetPath: string; sealedPath: str
   if (existsSync(o.datasetPath)) return crm(readFileSync(o.datasetPath, 'utf8'), o.datasetPath);
   if (existsSync(o.sealedPath)) {
     const sealed: unknown = JSON.parse(readFileSync(o.sealedPath, 'utf8'));
-    if (!isSealedDataset(sealed)) throw new Error(`${o.sealedPath} is not a password-protected dataset`);
+    if (!isAnySealedDataset(sealed)) throw new Error(`${o.sealedPath} is not a password-protected dataset`);
     if (!o.password) {
       log(`${o.sealedPath} needs DATASET_PASSWORD to be used; starting with demo data.`);
     } else {
       let text: string;
       try {
-        text = await openDataset(sealed, await keyForPassword(sealed, o.password));
+        // A list sealed for accounts (v2) opens with any of its accounts' passwords.
+        text = await openWithPassword(sealed, o.password);
       } catch {
         throw new Error(`DATASET_PASSWORD does not open ${o.sealedPath}`);
       }

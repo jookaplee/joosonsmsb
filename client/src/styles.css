@@ -422,6 +422,44 @@ h3 {
   display: flex;
   gap: 6px;
 }
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.account-card > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent, #007aff);
+}
+.account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.account-text strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-text span {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-row.account-row {
+  cursor: default;
+}
+.list-row.account-row:hover {
+  background: none;
+}
 .persist-note {
   display: flex;
   align-items: center;

@@ -29,6 +29,7 @@ import {
   Target,
   TrendingUp,
   UserPlus,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useI18n } from './lib/i18n.tsx';
@@ -39,7 +40,7 @@ import { api } from './lib/api.ts';
 import type { CardSummary, OrderSummary, WaSummary } from '../../shared/types.ts';
 import { Loading, Modal } from './components/ui.tsx';
 import { useApi } from './lib/useApi.ts';
-import { forgetKey, sealedDataset } from './standalone/unlock.ts';
+import { currentAccount, forgetKey, sealedDataset } from './standalone/unlock.ts';
 import { agentEngine, useAgent } from './agent/engine.ts';
 import { useAgentTyping } from './whatsapp/agent.ts';
 import { ScanSheet } from './cards/ScanSheet.tsx';
@@ -208,8 +209,23 @@ export function App() {
     }
   };
 
+  // Signed in with an account (a list sealed for accounts): who, and "Log keluar" instead of "Kunci peranti ini".
+  const account = PROTECTED ? currentAccount() : null;
+  const roleText = account ? account.roles.map((r) => t(`account.role.${r}`)).join(' · ') : '';
+  const lockLabel = account ? t('lock.signOut') : t('lock.lockDevice');
+  const LockIcon = account ? LogOut : Lock;
+  const accountCard = account && (
+    <div className="account-card" title={account.locked ? t('account.locked') : undefined}>
+      <UserRound aria-hidden />
+      <div className="account-text">
+        <strong>{account.name}</strong>
+        <span>{roleText}</span>
+      </div>
+    </div>
+  );
+
   const lockDevice = async () => {
-    if (!(await confirm({ message: t('lock.lockConfirm'), confirmLabel: t('lock.lockDevice') }))) return;
+    if (!(await confirm({ message: t(account ? 'lock.signOutConfirm' : 'lock.lockConfirm'), confirmLabel: lockLabel }))) return;
     forgetKey();
     window.location.reload();
   };
@@ -270,6 +286,7 @@ export function App() {
           ))}
         </nav>
         <div className="sidebar-footer">
+          {accountCard}
           {persistNote}
           <div className="row">
             {OWN_THEME && (
@@ -308,8 +325,8 @@ export function App() {
           </button>
           {PROTECTED && (
             <button className="btn sm ghost" onClick={lockDevice}>
-              <Lock aria-hidden />
-              {t('lock.lockDevice')}
+              <LockIcon aria-hidden />
+              {lockLabel}
             </button>
           )}
         </div>
@@ -372,6 +389,18 @@ export function App() {
       {moreOpen && (
         <Modal title={t('nav.more')} onClose={() => setMoreOpen(false)}>
           <div className="sheet-stack">
+            {account && (
+              <div className="list-group">
+                <div className="list-row account-row" title={account.locked ? t('account.locked') : undefined}>
+                  <NavTile icon={UserRound} color="var(--tile-blue)" />
+                  <div className="account-text">
+                    <strong>{account.name}</strong>
+                    <span>{[account.email, account.phone].filter(Boolean).join(' · ')}</span>
+                    <span>{roleText}</span>
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="list-group">
               {moreItems.map((it) => (
                 <Link key={it.to} to={it.to} className="list-row">
@@ -398,8 +427,8 @@ export function App() {
                 </button>
                 {PROTECTED && (
                   <button className="list-row" onClick={lockDevice}>
-                    <NavTile icon={Lock} color="var(--tile-gray)" />
-                    {t('lock.lockDevice')}
+                    <NavTile icon={LockIcon} color="var(--tile-gray)" />
+                    {lockLabel}
                   </button>
                 )}
                 {canExport && (

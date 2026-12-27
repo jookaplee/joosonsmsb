@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Languages, Lock } from 'lucide-react';
 import { useI18n } from '../lib/i18n.tsx';
-import { sealedDataset, unlockWithPassword, unlockWithSavedKey } from '../standalone/unlock.ts';
-import type { SealedDataset } from '../../../shared/dataset-crypto.ts';
+import { sealedDataset, unlockWithAccount, unlockWithPassword, unlockWithSavedKey } from '../standalone/unlock.ts';
+import type { AnySealedDataset } from '../../../shared/dataset-crypto.ts';
 
 /**
- * Shows the app only once a password-protected prospect list has been opened.
+ * Shows the app only once a password-protected prospect list has been opened:
+ * with its password, or by signing in with an account (a list sealed for accounts).
  * Pages without one render straight away.
  */
 export function DatasetGate({ children }: { children: ReactNode }) {
@@ -29,8 +30,10 @@ export function DatasetGate({ children }: { children: ReactNode }) {
   return <LockScreen sealed={sealed!} onOpen={() => setState('open')} />;
 }
 
-function LockScreen({ sealed, onOpen }: { sealed: SealedDataset; onOpen: () => void }) {
+function LockScreen({ sealed, onOpen }: { sealed: AnySealedDataset; onOpen: () => void }) {
   const { t, lang, setLang } = useI18n();
+  const accounts = sealed.v === 2;
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -42,15 +45,16 @@ function LockScreen({ sealed, onOpen }: { sealed: SealedDataset; onOpen: () => v
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!password.trim() || busy) return;
+    if (!password.trim() || (accounts && !email.trim()) || busy) return;
     setBusy(true);
     setError(null);
     try {
-      if (await unlockWithPassword(sealed, password, remember)) {
+      const ok = sealed.v === 2 ? await unlockWithAccount(sealed, email, password, remember) : await unlockWithPassword(sealed, password, remember);
+      if (ok) {
         onOpen();
         return;
       }
-      setError(t('lock.wrong'));
+      setError(t(accounts ? 'lock.wrongAccount' : 'lock.wrong'));
     } catch {
       setError(t('lock.unsupported'));
     }
@@ -64,9 +68,33 @@ function LockScreen({ sealed, onOpen }: { sealed: SealedDataset; onOpen: () => v
           <Lock aria-hidden />
         </span>
         <h1>JOOSONS</h1>
-        <p className="muted">{t('lock.intro')}</p>
-        {/* Lets Safari's password manager offer to save and fill the password. */}
-        <input type="text" name="username" autoComplete="username" value="JOOSONS" readOnly hidden />
+        <p className="muted">{t(accounts ? 'lock.introAccount' : 'lock.intro')}</p>
+        {accounts ? (
+          <>
+            <label htmlFor="lock-email" className="sr-only">
+              {t('lock.email')}
+            </label>
+            <input
+              id="lock-email"
+              className="input"
+              type="email"
+              name="username"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={t('lock.email')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={!!error}
+              autoFocus
+            />
+          </>
+        ) : (
+          /* Lets Safari's password manager offer to save and fill the password. */
+          <input type="text" name="username" autoComplete="username" value="JOOSONS" readOnly hidden />
+        )}
         <label htmlFor="lock-password" className="sr-only">
           {t('lock.password')}
         </label>
@@ -84,7 +112,7 @@ function LockScreen({ sealed, onOpen }: { sealed: SealedDataset; onOpen: () => v
           onChange={(e) => setPassword(e.target.value)}
           aria-invalid={!!error}
           aria-describedby={error ? 'lock-error' : undefined}
-          autoFocus
+          autoFocus={!accounts}
         />
         {error && (
           <p id="lock-error" className="lock-error" role="alert">
@@ -95,8 +123,8 @@ function LockScreen({ sealed, onOpen }: { sealed: SealedDataset; onOpen: () => v
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           {t('lock.remember')}
         </label>
-        <button className="btn primary lock-submit" type="submit" disabled={busy || !password.trim()}>
-          {busy ? t('lock.opening') : t('lock.open')}
+        <button className="btn primary lock-submit" type="submit" disabled={busy || !password.trim() || (accounts && !email.trim())}>
+          {accounts ? (busy ? t('lock.signingIn') : t('lock.signIn')) : busy ? t('lock.opening') : t('lock.open')}
         </button>
         <button type="button" className="btn sm ghost" onClick={() => setLang(lang === 'ms' ? 'en' : 'ms')} title={t('lang.switch')}>
           <Languages aria-hidden />

@@ -45,9 +45,12 @@ if (process.env.DATASET) {
 if (process.env.DATASET_SEALED) {
   if (datasetTag) throw new Error('Set DATASET or DATASET_SEALED, not both');
   const sealed = JSON.parse(readFileSync(process.env.DATASET_SEALED, 'utf8'));
-  if (sealed?.v !== 1 || !sealed.ct || !sealed.iv || !sealed.salt) throw new Error('DATASET_SEALED is not a sealed dataset');
+  // v1: one password; v2: one sign-in per account (shared/dataset-crypto.ts).
+  const v1 = sealed?.v === 1 && sealed.ct && sealed.iv && sealed.salt;
+  const v2 = sealed?.v === 2 && sealed.ct && sealed.iv && Array.isArray(sealed.slots) && sealed.slots.length > 0 && sealed.people?.ct;
+  if (!v1 && !v2) throw new Error('DATASET_SEALED is not a sealed dataset');
   datasetTag = `<script id="crm-dataset-sealed" type="application/json">${JSON.stringify(sealed)}</script>\n`;
-  console.log(`Embedding password-protected dataset from ${process.env.DATASET_SEALED} (${(sealed.ct.length / 1024).toFixed(0)} KB)`);
+  console.log(`Embedding password-protected dataset from ${process.env.DATASET_SEALED} (${(sealed.ct.length / 1024).toFixed(0)} KB${v2 ? `, ${sealed.slots.length} account(s)` : ''})`);
 }
 // Pages with business contacts stay out of search engines.
 const robots = datasetTag ? '<meta name="robots" content="noindex, nofollow">\n' : '';

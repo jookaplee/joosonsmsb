@@ -337,6 +337,35 @@ ruang dan sempang tidak diambil kira). Pilihan "Ingat pada peranti ini" menyimpa
 ditandakan `noindex` supaya tidak diindeks enjin carian. Untuk menukar kata laluan atau senarai,
 jalankan `npm run seal` semula dan komit fail baharu. Untuk kembali kepada data demo, padam fail itu.
 
+**Log masuk dengan akaun (emel + kata laluan).** Senarai juga boleh dikunci supaya setiap orang log
+masuk dengan emel dan kata laluan sendiri, bukan satu kata laluan bersama. Senaraikan akaun dalam fail
+JSON **di luar repositori** (padam selepas digunakan):
+
+```json
+[
+  { "email": "pemilik@contoh.com", "password": "…", "name": "Nama Pemilik", "phone": "01xxxxxxxx",
+    "roles": ["owner", "superuser"], "locked": true },
+  { "email": "admin@contoh.com", "password": "…", "name": "Nama Admin", "phone": "01xxxxxxxx",
+    "roles": ["superuser", "admin"], "locked": true }
+]
+```
+
+```bash
+DATASET_ACCOUNTS=~/akaun.json npm run seal -- <fail CRM .html/.json>
+# atau kunci semula senarai yang sudah dikunci, tanpa fail asal (data kekal sama):
+DATASET_ACCOUNTS=~/akaun.json DATASET_PASSWORD='<kata laluan semasa>' npm run seal -- data/crm-dataset.sealed.json
+```
+
+Data disulitkan sekali dengan kunci rawak; bagi setiap akaun, kunci itu dibalut dengan kunci daripada
+kata laluan akaun tersebut (PBKDF2-SHA256 600,000 lelaran), seperti slot kunci cakera bersulit. Fail
+awam hanya mengandungi cincangan emel, kunci yang dibalut dan butiran akaun yang disulitkan — tiada
+emel, nombor telefon atau kata laluan. Kata laluan akaun peka huruf besar/kecil (≥12 aksara). Peranan:
+`owner` (Pemilik), `superuser` (Super user), `admin` (Admin), `staff` (Staf); `locked: true` = akaun
+tetap. Akaun tidak boleh ditambah, dipadam atau ditukar dari aplikasi — hanya dengan `npm run seal`
+semula. Selepas log masuk, nama dan peranan akaun dipaparkan di bar sisi dan dalam "Lagi", dan "Log
+keluar" melupakan kunci pada peranti itu. Mengunci semula senarai yang sama (data sama) mengekalkan
+perubahan yang disimpan pada peranti, tetapi setiap orang perlu log masuk semula.
+
 Tetapan sekali sahaja: **Settings → Pages → Build and deployment → Source: "Deploy from a branch"**,
 pilih branch `gh-pages` dan folder `/ (root)`.
 
@@ -434,7 +463,8 @@ Dalam `.env`:
 - `DASHBOARD_PASSWORD` — **wajib**: pelayan enggan bermula dalam produksi tanpanya. Halaman log masuk
   menetapkan kuki sesi (60 hari) dan menghadkan cubaan kata laluan; skrip boleh guna HTTP Basic.
 - `DATASET_PASSWORD` — kata laluan yang sama dengan pautan Safari: pelayan membuka senarai prospek
-  berkata laluan (`data/crm-dataset.sealed.json`) semasa mula kali pertama. Tanpanya, data demo.
+  berkata laluan (`data/crm-dataset.sealed.json`) semasa mula kali pertama. Tanpanya, data demo. Bagi
+  senarai yang dikunci untuk akaun, kata laluan mana-mana akaun membukanya.
 - `ANTHROPIC_API_KEY` — pembacaan kad nama dan ejen AI di pelayan (dicaj ke akaun Anthropic anda).
 - `BASE_PATH` — lalai `/joosonssalesmarketing/`; tukar jika mahu laluan lain (atau `/` untuk subdomain).
 
@@ -474,7 +504,8 @@ Ini **menggantikan** data di tempat tujuan, jadi lakukan sekali sebelum mula bek
 | `PORT` | `3001` | Port pelayan API |
 | `DB_PATH` | `data/afm.db` | Lokasi fail SQLite |
 | `DATASET_PATH` | `data/import/crm-dataset.json` | Set data prospek yang diimport (digunakan semasa mula & set semula) |
-| `DATASET_PASSWORD` | — | Kata laluan senarai prospek berkata laluan: membukanya di pelayan semasa mula, dan untuk `npm run seal` (dijana jika kosong) |
+| `DATASET_PASSWORD` | — | Kata laluan senarai prospek berkata laluan (bagi senarai akaun: kata laluan mana-mana akaun): membukanya di pelayan semasa mula, dan untuk `npm run seal` (dijana jika kosong) |
+| `DATASET_ACCOUNTS` | — | Hanya untuk `npm run seal`: fail JSON akaun (di luar repositori) — kunci senarai untuk log masuk emel + kata laluan |
 | `DATASET_SEALED_PATH` | `data/crm-dataset.sealed.json` | Senarai prospek berkata laluan |
 | `BASE_PATH` | `/` (Docker compose: `/joosonssalesmarketing/`) | Laluan URL papan pemuka, cth. `/joosonssalesmarketing/` untuk joosons.com/joosonssalesmarketing |
 | `CARD_READER` | — | `off`: kad dibaca dalam pelayar walaupun `ANTHROPIC_API_KEY` ditetapkan |
@@ -518,7 +549,7 @@ server/   Express 5 + node:sqlite
   seed.ts       penjana data demo deterministik (konteks Malaysia, RM)
   import-crm.ts import senarai prospek CRM (HTML/JSON) → akaun + lead
   import-cli.ts arahan `npm run import`
-  seal-cli.ts   arahan `npm run seal` (senarai prospek berkata laluan untuk Pages)
+  seal-cli.ts   arahan `npm run seal` (senarai prospek berkata laluan, atau log masuk per akaun, untuk Pages)
   agent-store.ts  Ejen AI: rancangan kitaran, simpan penemuan, terima/tolak
   whatsapp-store.ts  WhatsApp: senarai nombor, templat, mesej masuk/keluar, draf, konteks ejen
   orders-store.ts    katalog produk & pesanan (disahkan → urus niaga dimenangi)
@@ -545,6 +576,7 @@ shared/cards.ts         medan kad nama, pembersihan, skema & prompt bacaan, vCar
 shared/card-reader.ts   baca gambar kad dengan Claude (penglihatan + output berstruktur)
 shared/agent-runner.ts  satu kitaran ejen (Anthropic SDK, carian web) - pelayar & pelayan
 shared/changes-file.ts  fail "Eksport perubahan" & semakannya (import ke pelayan atau ke pelayar lain)
+shared/dataset-crypto.ts  penyulitan senarai prospek: satu kata laluan (v1) atau slot kunci per akaun (v2, log masuk emel + kata laluan)
 client/   React 19 + Vite + Recharts
   lib/          i18n (BM/EN), format Ringgit, penapis URL, klien API
   standalone/   penyesuai sql.js + API dalam pelayar (versi kendiri)
@@ -594,8 +626,9 @@ dipaparkan dalam bahasa pengguna oleh antara muka.
 
 ## Nota & pembangunan seterusnya
 
-- Log masuk pelayan ialah satu kata laluan bersama (`DASHBOARD_PASSWORD`); akaun berasingan bagi setiap
-  staf belum ada, jadi kad nama direkodkan di bawah nama pengguna yang sama.
+- Log masuk pelayan ialah satu kata laluan bersama (`DASHBOARD_PASSWORD`); akaun emel + kata laluan
+  setakat ini hanya untuk versi pelayar (senarai yang dikunci untuk akaun), jadi di pelayan kad nama
+  direkodkan di bawah nama pengguna yang sama.
 - Imbasan memerlukan internet (gambar dihantar ke pelayan dan dibaca oleh AI); mod luar talian belum ada.
 - Data sebenar boleh dimasukkan melalui `npm run import`, API CRUD atau terus ke jadual SQLite
   (skema di `server/schema.ts`). Integrasi CRM (cth. Salesforce/HubSpot) dan iklan (Google/LinkedIn Ads)
